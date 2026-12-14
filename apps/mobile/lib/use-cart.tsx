@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   fetchCart,
@@ -64,6 +64,7 @@ function parsePrice(str: string): number {
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
+  const itemsRef = useRef<CartItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [deliveryFee] = useState(30);
@@ -74,7 +75,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       try {
         const cached = await AsyncStorage.getItem(CART_KEY);
         if (cached) {
-          setItems(JSON.parse(cached) as CartItem[]);
+          const parsed = JSON.parse(cached) as CartItem[];
+          itemsRef.current = parsed;
+          setItems(parsed);
         }
       } catch {
         // Cache read failure is non-critical — cart starts empty
@@ -84,6 +87,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setLoading(true);
         try {
           const cartData = await fetchCart();
+          itemsRef.current = cartData.items;
           setItems(cartData.items);
           try {
             await AsyncStorage.setItem(CART_KEY, JSON.stringify(cartData.items));
@@ -106,6 +110,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [token]);
 
   const saveCartLocally = useCallback(async (newItems: CartItem[]) => {
+    itemsRef.current = newItems;
     setItems(newItems);
     try {
       await AsyncStorage.setItem(CART_KEY, JSON.stringify(newItems));
@@ -119,8 +124,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       medicine: { id: string; name: string; brand: string; price: string; tag: string },
       quantity = 1
     ) => {
-      const existingIndex = items.findIndex((i) => i.medicineId === medicine.id);
-      let newItems = [...items];
+      const currentItems = itemsRef.current;
+      const existingIndex = currentItems.findIndex((i) => i.medicineId === medicine.id);
+      const newItems = [...currentItems];
 
       if (existingIndex > -1) {
         const existingItem = newItems[existingIndex];
@@ -142,7 +148,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
-      const backupItems = [...items];
+      const backupItems = [...currentItems];
       await saveCartLocally(newItems);
 
       if (token) {
@@ -155,50 +161,95 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [items, token, saveCartLocally]
+    [token, saveCartLocally]
   );
 
   /**
    * Bulk-adds medicines to the cart by catalog ID.
-   * Fetches each medicine from the API, then calls addItem.
-   * Used after a successful prescription OCR verification.
-   * Returns counts of added and skipped items.
+   * Fetches each medicine from the API, merges locally in one batch,
+   * and syncs sequentially with the backend to avoid race conditions.
    */
   const addItemsByIds = useCallback(
     async (catalogIds: string[]): Promise<{ added: number; skipped: number }> => {
-      let added = 0;
+      const uniqueIds = Array.from(new Set(catalogIds.filter(Boolean)));
+      const fetched = await Promise.allSettled(uniqueIds.map((id) => fetchMedicine(id)));
+
+      const resolved: Array<{ id: string; name: string; brand: string; price: string; tag: string }> = [];
       let skipped = 0;
 
-      await Promise.allSettled(
-        catalogIds.map(async (catalogId) => {
+      for (const entry of fetched) {
+        if (entry.status === "fulfilled" && entry.value) {
+          resolved.push(entry.value);
+        } else {
+          skipped++;
+        }
+      }
+
+      if (resolved.length === 0) {
+        return { added: 0, skipped };
+      }
+
+      const backupItems = [...itemsRef.current];
+      const merged = [...itemsRef.current];
+
+      for (const medicine of resolved) {
+        const idx = merged.findIndex((i) => i.medicineId === medicine.id);
+        if (idx > -1) {
+          const existing = merged[idx];
+          const newQty = existing.quantity + 1;
+          merged[idx] = {
+            ...existing,
+            quantity: newQty,
+            lineTotal: `Rs ${parsePrice(existing.price) * newQty}`
+          };
+        } else {
+          merged.push({
+            medicineId: medicine.id,
+            name: medicine.name,
+            brand: medicine.brand,
+            price: medicine.price,
+            quantity: 1,
+            lineTotal: `Rs ${parsePrice(medicine.price)}`,
+            prescriptionRequired: medicine.tag.toLowerCase() === "rx"
+          });
+        }
+      }
+
+      await saveCartLocally(merged);
+
+      if (token) {
+        let added = 0;
+        for (const medicine of resolved) {
           try {
-            const medicine = await fetchMedicine(catalogId);
-            await addItem(
-              {
-                id: medicine.id,
-                name: medicine.name,
-                brand: medicine.brand,
-                price: medicine.price,
-                tag: medicine.tag
-              },
-              1
-            );
+            await apiAddCartItem({ medicineId: medicine.id, quantity: 1 });
             added++;
           } catch {
             skipped++;
           }
-        })
-      );
+        }
+        if (added === 0) {
+          await saveCartLocally(backupItems);
+        } else {
+          try {
+            const fresh = await fetchCart();
+            await saveCartLocally(fresh.items);
+          } catch {
+            // Keep merged optimistic state if refresh fails
+          }
+        }
+        return { added, skipped };
+      }
 
-      return { added, skipped };
+      return { added: resolved.length, skipped };
     },
-    [addItem]
+    [token, saveCartLocally]
   );
 
   const removeItem = useCallback(
     async (medicineId: string) => {
-      const backupItems = [...items];
-      const newItems = items.filter((i) => i.medicineId !== medicineId);
+      const currentItems = itemsRef.current;
+      const backupItems = [...currentItems];
+      const newItems = currentItems.filter((i) => i.medicineId !== medicineId);
       await saveCartLocally(newItems);
 
       if (token) {
@@ -210,7 +261,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [items, token, saveCartLocally]
+    [token, saveCartLocally]
   );
 
   const updateQuantity = useCallback(
@@ -220,8 +271,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const backupItems = [...items];
-      const newItems = items.map((item) => {
+      const currentItems = itemsRef.current;
+      const backupItems = [...currentItems];
+      const newItems = currentItems.map((item) => {
         if (item.medicineId === medicineId) {
           return {
             ...item,
@@ -243,7 +295,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [items, token, saveCartLocally, removeItem]
+    [token, saveCartLocally, removeItem]
   );
 
   const clearCart = useCallback(async () => {
@@ -255,12 +307,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setNetworkError(false);
     try {
       const cartData = await fetchCart();
-      setItems(cartData.items);
-      try {
-        await AsyncStorage.setItem(CART_KEY, JSON.stringify(cartData.items));
-      } catch {
-        // Non-critical
-      }
+      await saveCartLocally(cartData.items);
     } catch (err) {
       const msg = getErrorMessage(err, "");
       const isNetwork =

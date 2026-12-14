@@ -62,6 +62,24 @@ prescriptionsRouter.post("/verify", uploadSingleFile, asyncHandler(async (req: R
     const confidenceScore = Number(
       Math.max(0.75, Math.min(0.98, ocrConfidence * 0.7 + Math.min(0.28, matchedCatalogIds.length * 0.1))).toFixed(2)
     );
+
+    // Record verified prescription in user's vault so Rx checkout succeeds immediately
+    if (req.currentUserId) {
+      try {
+        await analyzePrescription(
+          {
+            doctorName: parsed.doctorName,
+            patientName: parsed.patientName,
+            notes: textContent,
+            medicines: suggestions.map((m) => m.name)
+          },
+          req.currentUserId
+        );
+      } catch {
+        // Non-critical vault logging failure should not block OCR verify response
+      }
+    }
+
     res.json({
       verificationStatus: "VERIFIED",
       confidenceScore,

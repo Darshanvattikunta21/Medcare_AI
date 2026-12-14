@@ -157,7 +157,7 @@ const MEDICINE_ALIAS_MAP: Record<string, string[]> = {
   "dettol-antiseptic-liquid": ["dettol"],
   "savlon-antiseptic": ["savlon"],
   "liv52-tablets": ["liv 52", "liv.52", "liv52"],
-  "honitus-syrup": ["honitus", "benadryl", "ascoril", "grilinctus", "cough syrup"],
+  "honitus-syrup": ["honitus", "dextromethorphan", "dextromethor", "benadryl", "ascoril", "grilinctus", "cough syrup"],
   "ashwagandha-churna": ["ashwagandha"],
   "triphala-tablets": ["triphala"],
   "chyawanprash-500g": ["chyawanprash"],
@@ -277,6 +277,7 @@ export function inferMedicineSuggestionsFromText(text: string) {
   const normalizedText = normalizeSearchText(trimmed);
   const hasInjectionContext = /\b(inj|injection|iv|im|infusion|ampoule|vial|syringe)\b/i.test(lowered);
   const hasSyrupContext = /\b(syrup|syp|drops|pediatric|paediatric|baby|child)\b/i.test(lowered);
+  const hasBabyContext = /\b(baby|infant|pediatric|paediatric|child)\b/i.test(lowered);
   const hasSprayContext = /\b(spray|topical|gel|ointment|cream)\b/i.test(lowered);
 
   const ocrTokens = Array.from(
@@ -349,8 +350,13 @@ export function inferMedicineSuggestionsFromText(text: string) {
       if (item.category === "injections" && !hasInjectionContext) {
         return;
       }
-      if (item.id === "baby-paracetamol-syrup" && !hasSyrupContext) {
-        return;
+      if (item.id === "baby-paracetamol-syrup") {
+        const hasAliasMatch = (MEDICINE_ALIAS_MAP[item.id] ?? []).some(
+          (alias) => hasTokenOrPhrase(lowered, alias) || hasTokenOrPhrase(normalizedText, normalizeSearchText(alias))
+        );
+        if (!hasAliasMatch && !(hasBabyContext && hasSyrupContext)) {
+          return;
+        }
       }
       if (item.id === "volini-pain-spray" && !hasSprayContext && !hasTokenOrPhrase(normalizedText, "volini")) {
         return;

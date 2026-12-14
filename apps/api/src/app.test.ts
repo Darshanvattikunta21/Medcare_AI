@@ -493,6 +493,30 @@ test("prescription verify matches brand aliases, OCR typos, rejects noise, and r
     assert.equal(b64Body.ocrProvider, "tesseract-ocr");
     assert.equal(b64Body.verificationStatus, "VERIFIED");
     assert.ok(b64Body.matchedCatalogIds.includes("cetirizine-10"));
+
+    // 5. Real multi-line Rx with Tab Paracetamol + Syp Dextromethorphan does not falsely match Baby Paracetamol Syrup
+    const multiForm = new FormData();
+    multiForm.append(
+      "text",
+      "1 Tab. Paracetamol 500 mg\n2 Tab. Cetirizine 10 mg\n3 Cap. Pantoprazole 40 mg\n4 Syp Dextromethorphan 5 ml"
+    );
+    const multiRes = await fetch(`${baseUrl}/api/v1/prescriptions/verify`, {
+      method: "POST",
+      headers: authHeader(loginBody.token),
+      body: multiForm
+    });
+    assert.equal(multiRes.status, 200);
+    const multiBody = (await multiRes.json()) as {
+      verificationStatus: string;
+      matchedCatalogIds: string[];
+    };
+    assert.equal(multiBody.verificationStatus, "VERIFIED");
+    assert.ok(!multiBody.matchedCatalogIds.includes("baby-paracetamol-syrup"), `Unexpected baby-paracetamol-syrup in ${multiBody.matchedCatalogIds.join(",")}`);
+    assert.ok(multiBody.matchedCatalogIds.includes("paracetamol-650"), `Missing paracetamol-650 in ${multiBody.matchedCatalogIds.join(",")}`);
+    assert.ok(multiBody.matchedCatalogIds.includes("cetirizine-10"), `Missing cetirizine-10 in ${multiBody.matchedCatalogIds.join(",")}`);
+    assert.ok(multiBody.matchedCatalogIds.includes("pantoprazole-40"), `Missing pantoprazole-40 in ${multiBody.matchedCatalogIds.join(",")}`);
+    assert.ok(multiBody.matchedCatalogIds.includes("honitus-syrup"), `Missing honitus-syrup in ${multiBody.matchedCatalogIds.join(",")}`);
+  }).finally(async () => {
+    await terminateOcrWorker();
   });
-  await terminateOcrWorker();
 });

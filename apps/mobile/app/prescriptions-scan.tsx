@@ -30,6 +30,7 @@ try {
 }
 import * as Haptics from "expo-haptics";
 import { MobileScreen, Card } from "../components/mobile-ui";
+import { useCart } from "../lib/use-cart";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const CONTAINER_WIDTH = SCREEN_WIDTH - 32;
@@ -58,6 +59,7 @@ type ScreenState = "permission" | "camera" | "crop" | "ocr" | "results";
 
 export default function PrescriptionsScanScreen() {
   const router = useRouter();
+  const { addItemsByIds } = useCart();
   const [permission, requestPermission] = useCameraPermissions();
   const [state, setState] = useState<ScreenState>("camera");
   const cameraRef = useRef<CameraView>(null);
@@ -67,7 +69,11 @@ export default function PrescriptionsScanScreen() {
   const [croppedImageUri, setCroppedImageUri] = useState<string | null>(null);
   const [recognizedText, setRecognizedText] = useState<string>("");
   const [matchedMedicines, setMatchedMedicines] = useState<PrescriptionVerifyMatchedMedicine[]>([]);
+  const [selectedMedIds, setSelectedMedIds] = useState<string[]>([]);
   const [ocrStatusNote, setOcrStatusNote] = useState<string | null>(null);
+  const [addingToCart, setAddingToCart] = useState(false);
+  const [cartAddedCount, setCartAddedCount] = useState<number | null>(null);
+  const [recheckingText, setRecheckingText] = useState(false);
 
   // Crop dimensions (relative to displayed container size of CONTAINER_WIDTH x CONTAINER_HEIGHT)
   const [cropTop, setCropTop] = useState(40);
@@ -211,6 +217,8 @@ export default function PrescriptionsScanScreen() {
     if (!capturedPhoto) return;
     setState("ocr");
     setMatchedMedicines([]);
+    setSelectedMedIds([]);
+    setCartAddedCount(null);
     setOcrStatusNote(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
@@ -276,7 +284,15 @@ export default function PrescriptionsScanScreen() {
           fileType: "image/jpeg",
         });
         ocrText = verifyRes.extractedText?.trim() ?? "";
-        setMatchedMedicines(verifyRes.matchedMedicines ?? []);
+        const found = verifyRes.matchedMedicines ?? [];
+        setMatchedMedicines(found);
+        setSelectedMedIds(found.filter((m) => m.inStock).map((m) => m.id));
+        setOcrStatusNote(verifyRes.message ?? null);
+      } else if (ocrText.trim()) {
+        const verifyRes = await verifyPrescriptionOcr({ text: ocrText.trim() });
+        const found = verifyRes.matchedMedicines ?? [];
+        setMatchedMedicines(found);
+        setSelectedMedIds(found.filter((m) => m.inStock).map((m) => m.id));
         setOcrStatusNote(verifyRes.message ?? null);
       }
 
@@ -287,6 +303,56 @@ export default function PrescriptionsScanScreen() {
       setOcrStatusNote(getErrorMessage(err, "Unable to run OCR on the image. Please check connection or type medicines below."));
       setRecognizedText("");
       setState("results");
+    }
+  };
+
+  const toggleMedicineSelection = (id: string) => {
+    setCartAddedCount(null);
+    setSelectedMedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleRecheckEditedText = async () => {
+    const trimmed = recognizedText.trim();
+    if (!trimmed) {
+      Alert.alert("Empty Text", "Type medicine names in the box before checking.");
+      return;
+    }
+    setRecheckingText(true);
+    setCartAddedCount(null);
+    try {
+      const verifyRes = await verifyPrescriptionOcr({ text: trimmed });
+      const found = verifyRes.matchedMedicines ?? [];
+      setMatchedMedicines(found);
+      setSelectedMedIds(found.filter((m) => m.inStock).map((m) => m.id));
+      setOcrStatusNote(verifyRes.message ?? null);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (err) {
+      Alert.alert("Check Failed", getErrorMessage(err, "Unable to verify medicines right now."));
+    } finally {
+      setRecheckingText(false);
+    }
+  };
+
+  const handleAddScannedToCart = async () => {
+    if (selectedMedIds.length === 0) {
+      Alert.alert("No Medicines Selected", "Select at least one detected medicine to add to your cart.");
+      return;
+    }
+    setAddingToCart(true);
+    try {
+      const { added } = await addItemsByIds(selectedMedIds);
+      if (added > 0) {
+        setCartAddedCount(added);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        Alert.alert("Could Not Add", "None of the selected items could be added. Please try again.");
+      }
+    } catch (err) {
+      Alert.alert("Cart Error", getErrorMessage(err, "Unable to add medicines to cart."));
+    } finally {
+      setAddingToCart(false);
     }
   };
 
@@ -463,34 +529,121 @@ export default function PrescriptionsScanScreen() {
 
           {matchedMedicines.length > 0 ? (
             <Card style={styles.editorCard}>
-              <Text style={styles.editorTitle}>
-                Detected Medicines ({matchedMedicines.length})
-              </Text>
-              <View style={{ gap: 6 }}>
-                {matchedMedicines.map((med) => (
-                  <View
-                    key={med.id}
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={styles.editorTitle}>
+                  Detected Medicines ({matchedMedicines.length})
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.cyanDark }}>
+                  {selectedMedIds.length} selected
+                </Text>
+              </View>
+              <View style={{ gap: 8 }}>
+                {matchedMedicines.map((med) => {
+                  const selected = selectedMedIds.includes(med.id);
+                  return (
+                    <Pressable
+                      key={med.id}
+                      onPress={() => med.inStock && toggleMedicineSelection(med.id)}
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        backgroundColor: selected ? "#ECFDF5" : C.slate100,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        borderRadius: 12,
+                        borderWidth: 1.5,
+                        borderColor: selected ? "#10B981" : C.slate200,
+                        opacity: med.inStock ? 1 : 0.55,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
+                        <View
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 6,
+                            backgroundColor: selected ? "#10B981" : C.white,
+                            borderWidth: 1.5,
+                            borderColor: selected ? "#10B981" : C.slate300,
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <Text style={{ color: C.white, fontSize: 12, fontWeight: "900" }}>
+                            {selected ? "✓" : ""}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: selected ? "#065F46" : C.slate700, fontWeight: "700", fontSize: 13 }}>
+                            {med.name}
+                          </Text>
+                          {!med.inStock ? (
+                            <Text style={{ color: C.rose, fontSize: 11, fontWeight: "600" }}>Out of stock</Text>
+                          ) : null}
+                        </View>
+                      </View>
+                      <Text style={{ color: "#059669", fontWeight: "800", fontSize: 13 }}>
+                        ₹{med.price}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {cartAddedCount !== null ? (
+                <View
+                  style={{
+                    marginTop: 6,
+                    backgroundColor: "#DCFCE7",
+                    borderRadius: 12,
+                    padding: 12,
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    borderWidth: 1,
+                    borderColor: "#86EFAC",
+                  }}
+                >
+                  <Text style={{ color: "#166534", fontWeight: "800", fontSize: 13 }}>
+                    ✓ Added {cartAddedCount} item{cartAddedCount === 1 ? "" : "s"} to Cart
+                  </Text>
+                  <Pressable
+                    onPress={() => router.push("/cart")}
                     style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      backgroundColor: "#ECFDF5",
-                      paddingHorizontal: 10,
-                      paddingVertical: 8,
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      borderColor: "#A7F3D0",
+                      backgroundColor: "#15803D",
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 9,
                     }}
                   >
-                    <Text style={{ color: "#065F46", fontWeight: "700", fontSize: 13 }}>
-                      ✓ {med.name}
+                    <Text style={{ color: C.white, fontWeight: "800", fontSize: 12 }}>View Cart →</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={handleAddScannedToCart}
+                  disabled={addingToCart || selectedMedIds.length === 0}
+                  style={{
+                    marginTop: 6,
+                    backgroundColor: selectedMedIds.length === 0 ? C.slate300 : "#059669",
+                    paddingVertical: 14,
+                    borderRadius: 14,
+                    alignItems: "center",
+                    flexDirection: "row",
+                    justifyContent: "center",
+                    gap: 8,
+                  }}
+                >
+                  {addingToCart ? (
+                    <ActivityIndicator color={C.white} size="small" />
+                  ) : (
+                    <Text style={{ color: C.white, fontWeight: "800", fontSize: 15 }}>
+                      🛒 Add Selected to Cart ({selectedMedIds.length})
                     </Text>
-                    <Text style={{ color: "#059669", fontWeight: "700", fontSize: 12 }}>
-                      ₹{med.price}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+                  )}
+                </Pressable>
+              )}
             </Card>
           ) : ocrStatusNote ? (
             <Card style={styles.editorCard}>
@@ -501,7 +654,23 @@ export default function PrescriptionsScanScreen() {
           ) : null}
 
           <Card style={styles.editorCard}>
-            <Text style={styles.editorTitle}>Extracted Text (Edit to Correct)</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={styles.editorTitle}>Extracted Text (Edit to Correct)</Text>
+              <Pressable
+                onPress={handleRecheckEditedText}
+                disabled={recheckingText}
+                style={{
+                  backgroundColor: C.cyanLight,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ color: C.cyanDark, fontSize: 11, fontWeight: "800" }}>
+                  {recheckingText ? "Checking..." : "Re-detect Meds"}
+                </Text>
+              </Pressable>
+            </View>
             <TextInput
               style={styles.editorInput}
               multiline

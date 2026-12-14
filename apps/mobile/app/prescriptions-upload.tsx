@@ -14,7 +14,7 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { verifyPrescriptionOcr, fetchMedicine, getErrorMessage } from "@medicare/api-client";
+import { verifyPrescriptionOcr, getErrorMessage } from "@medicare/api-client";
 import type { PrescriptionVerifyResponse } from "@medicare/api-client";
 import { MobileScreen, Card, SectionTitle } from "../components/mobile-ui";
 import { useCart } from "../lib/use-cart";
@@ -31,7 +31,7 @@ type ScreenState = "idle" | "processing" | "verified" | "rejected" | "error";
 
 export default function PrescriptionsUploadScreen() {
   const router = useRouter();
-  const { addItem } = useCart();
+  const { addItemsByIds } = useCart();
   const { extractedText } = useLocalSearchParams<{ extractedText?: string }>();
 
   const [pickedImage, setPickedImage] = useState<PickedImage | null>(null);
@@ -43,22 +43,40 @@ export default function PrescriptionsUploadScreen() {
   const [cartAdded, setCartAdded] = useState(false);
   const [showOfflineBanner, setShowOfflineBanner] = useState(false);
 
-  // Prefill scanned OCR text if returning from scanner screen
+  // Prefill & auto-verify scanned OCR text if returning from scanner screen
   useEffect(() => {
-    if (extractedText) {
-      Promise.resolve().then(() => {
+    if (!extractedText) return;
+    let active = true;
+
+    Promise.resolve()
+      .then(() => {
+        if (!active) return null;
         setExtractedOcrText(extractedText);
         setPickedImage({
           uri: "",
           name: "scanned_prescription_ocr.txt",
           mimeType: "text/plain"
         });
-        setScreenState("idle");
-        setVerifyResult(null);
         setCartAdded(false);
         setErrorMessage(null);
+        setScreenState("processing");
+        return verifyPrescriptionOcr({ text: extractedText });
+      })
+      .then((res) => {
+        if (!active || !res) return;
+        setVerifyResult(res);
+        setScreenState(res.verificationStatus === "VERIFIED" ? "verified" : "rejected");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setVerifyResult(null);
+        setErrorMessage(getErrorMessage(err, "Unable to verify scanned prescription."));
+        setScreenState("error");
       });
-    }
+
+    return () => {
+      active = false;
+    };
   }, [extractedText]);
 
   const requestMediaPermission = async (): Promise<boolean> => {
@@ -235,32 +253,18 @@ export default function PrescriptionsUploadScreen() {
 
     setAddingToCart(true);
     try {
-      const addPromises = verifyResult.matchedCatalogIds.map(async (catalogId) => {
-        try {
-          const medicine = await fetchMedicine(catalogId);
-          await addItem(
-            {
-              id: medicine.id,
-              name: medicine.name,
-              brand: medicine.brand,
-              price: medicine.price,
-              tag: medicine.tag
-            },
-            1
-          );
-        } catch {
-          // Individual item failures are silently skipped; partial adds are acceptable
-        }
-      });
-
-      await Promise.all(addPromises);
-      setCartAdded(true);
+      const { added } = await addItemsByIds(verifyResult.matchedCatalogIds);
+      if (added > 0) {
+        setCartAdded(true);
+      } else {
+        setErrorMessage("Could not add items to cart. Please try again.");
+      }
     } catch {
       setErrorMessage("Some items could not be added to cart. Please try manually.");
     } finally {
       setAddingToCart(false);
     }
-  }, [verifyResult, addItem]);
+  }, [verifyResult, addItemsByIds]);
 
   const isProcessing = screenState === "processing";
 
