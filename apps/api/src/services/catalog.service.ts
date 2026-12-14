@@ -42,7 +42,7 @@ export async function listMedicines(filters?: {
   const category = String(filters?.category ?? "").trim().toLowerCase();
   const tag = String(filters?.tag ?? "").trim().toLowerCase();
   const page = Math.max(1, Number(filters?.page ?? 1));
-  const limit = Math.max(1, Math.min(50, Number(filters?.limit ?? 20)));
+  const limit = Math.max(1, Math.min(200, Number(filters?.limit ?? 150)));
 
   let filtered = medicines.filter((item) => {
     const matchesQuery =

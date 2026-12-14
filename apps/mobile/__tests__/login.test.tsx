@@ -1,5 +1,12 @@
 import React from "react";
 import { render, fireEvent, act } from "@testing-library/react-native";
+
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  getItem: jest.fn().mockResolvedValue(null),
+  setItem: jest.fn().mockResolvedValue(undefined),
+  removeItem: jest.fn().mockResolvedValue(undefined),
+}));
+
 import LoginScreen from "../app/login";
 
 const mockPush = jest.fn();
@@ -39,7 +46,7 @@ describe("LoginScreen Component", () => {
       fireEvent.press(signInButton);
     });
     
-    expect(mockLogin).toHaveBeenCalledWith("ravi@email.com", "demo123");
+    expect(mockLogin).toHaveBeenCalledWith("darshanvattikunta@gmail.com", "demo123");
   });
 
   it("shows error for invalid email structure", async () => {

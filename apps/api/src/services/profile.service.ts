@@ -24,6 +24,8 @@ export async function updateProfile(
     name?: string;
     email?: string;
     phone?: string;
+    DOB?: string;
+    bloodGroup?: string;
     conditions?: string[];
     medications?: string[];
     allergies?: string[];
@@ -70,6 +72,12 @@ export async function updateProfile(
   user.name = asTrimmedString(payload.name, "name") || user.name;
   user.email = payload.email ? asEmail(payload.email) : user.email;
   user.phone = asTrimmedString(payload.phone, "phone") || user.phone;
+  if (payload.DOB !== undefined) {
+    user.DOB = asTrimmedString(payload.DOB, "DOB");
+  }
+  if (payload.bloodGroup !== undefined) {
+    user.bloodGroup = asTrimmedString(payload.bloodGroup, "bloodGroup");
+  }
   user.conditions = asOptionalStringArray(payload.conditions, "conditions") ?? user.conditions;
   user.medications = asOptionalStringArray(payload.medications, "medications") ?? user.medications;
   user.allergies = asOptionalStringArray(payload.allergies, "allergies") ?? user.allergies;

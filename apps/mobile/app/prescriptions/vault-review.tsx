@@ -60,7 +60,7 @@ export default function PrescriptionsVaultReviewScreen() {
 
   return (
     <MobileScreen
-      activePath="/prescriptions/upload"
+      activePath="/prescriptions/vault-review"
       title="Prescription Vault (Review)"
       subtitle="Review and manage uploaded prescriptions"
     >

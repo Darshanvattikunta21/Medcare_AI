@@ -36,6 +36,8 @@ function normalizeUser(user?: Partial<UserRecord>): UserRecord {
     name: user?.name ?? userProfile.name,
     email: user?.email ?? userProfile.email,
     phone: user?.phone ?? "+91 99999 00000",
+    DOB: user?.DOB,
+    bloodGroup: user?.bloodGroup,
     password: password.startsWith("scrypt:") ? password : hashPassword(password),
     emailVerified: user?.emailVerified ?? true,
     passwordResetOtp: user?.passwordResetOtp,

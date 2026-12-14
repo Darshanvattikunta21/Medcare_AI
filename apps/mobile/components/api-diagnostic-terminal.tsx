@@ -126,7 +126,7 @@ export function ApiDiagnosticTerminal() {
   const [pingMs, setPingMs] = useState<number | null>(null);
   const [pingRunning, setPingRunning] = useState(false);
   const [baseUrl] = useState(() => getApiBaseUrl());
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [spinAnim] = useState(() => new Animated.Value(0));
   const spinLoop  = useRef<Animated.CompositeAnimation | null>(null);
 

@@ -133,7 +133,7 @@ export function ForgotPasswordForm() {
           <div style={{ textAlign: "center" }}>
             <h2 style={{ margin: 0, fontSize: "1.1rem" }}>Forgot your password?</h2>
             <p style={{ margin: "0.25rem 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-              Enter your registered email and we'll send a reset code.
+              Enter your registered email and we&apos;ll send a reset code.
             </p>
           </div>
           <label className="input-wrap">

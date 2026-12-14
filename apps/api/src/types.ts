@@ -22,6 +22,8 @@ export type UserRecord = {
   name: string;
   email: string;
   phone: string;
+  DOB?: string;
+  bloodGroup?: string;
   password: string;
   emailVerified: boolean;
   passwordResetOtp?: string;

@@ -3,7 +3,7 @@ import { AppShell, SectionHeading } from "../../../components/app-ui";
 import { PrescriptionUploadForm } from "../../../components/prescription-upload-form";
 
 export default async function UploadPrescriptionPage() {
-  const prescriptions = await fetchPrescriptions();
+  const prescriptions = await fetchPrescriptions().catch(() => []);
 
   return (
     <AppShell activePath="/prescriptions/upload" title="Upload Prescription" subtitle="OCR verification for JPG, PNG, or PDF">

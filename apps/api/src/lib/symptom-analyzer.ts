@@ -1,22 +1,4 @@
-// Inline symptom analyzer to avoid package resolution issues
-// This is a direct copy from @medicare/core with minimal modifications
-
-// Subset of medicines needed for analysis
-const medicines = [
-  { id: "paracetamol-650", name: "Paracetamol 650mg", brand: "GSK Pharma", price: "₹28" },
-  { id: "vitamin-c-1000", name: "Vitamin C 1000mg", brand: "HealthVit", price: "₹120" },
-  { id: "ors-sachets", name: "ORS Sachets", brand: "Electral", price: "₹38" },
-  { id: "cough-syrup-100ml", name: "Cough Syrup 100ml", brand: "Benadryl", price: "₹65" },
-  { id: "cetirizine-10", name: "Cetirizine 10mg", brand: "Cipla", price: "₹22" },
-  { id: "ginger-turmeric", name: "Ginger & Turmeric Tea", brand: "Ayurveda Plus", price: "₹120" },
-  { id: "levocetirizine-5", name: "Levocetirizine 5mg", brand: "Cipla", price: "₹35" },
-  { id: "amoxicillin-500", name: "Amoxicillin 500mg", brand: "Sun Pharma", price: "₹85" },
-  { id: "azithromycin-500", name: "Azithromycin 500mg", brand: "Macrolide", price: "₹95" },
-  { id: "dolo-650", name: "Dolo 650mg", brand: "Micro Labs", price: "₹32" },
-  { id: "ibuprofen-400", name: "Ibuprofen 400mg", brand: "Combiflam", price: "₹48" },
-  { id: "aspirin-500", name: "Aspirin 500mg", brand: "Bayer", price: "₹45" },
-  { id: "omeprazole-20", name: "Omeprazole 20mg", brand: "Cipla", price: "₹72" }
-];
+import { medicines } from "@medicare/core";
 
 export type SymptomAnalysisInput = {
   symptoms?: string[];
@@ -52,7 +34,7 @@ export type SymptomAnalysisSummary = {
 export type SymptomAnalysisOutcome = {
   input: SymptomAnalysisInput;
   result: SymptomAnalysisResult;
-  recommendedMedicines: any[];
+  recommendedMedicines: typeof medicines;
   analysis: SymptomAnalysisSummary;
 };
 
@@ -66,8 +48,12 @@ type DiseaseDefinition = {
   condition: string;
   name: string;
   patterns: string[];
+  secondaryPatterns?: string[];
+  comboPairs?: [string, string][];
   commonSymptoms: string[];
   baselineConfidence: number;
+  priority?: number;
+  consultDoctorRequired?: boolean;
   warning: string;
   dosage: { label: string; value: string }[];
   recommendedMedicineIds: string[];
@@ -81,7 +67,8 @@ const unknownSymptomProfile: DiseaseDefinition = {
   patterns: [],
   commonSymptoms: [],
   baselineConfidence: 45,
-  warning: "The symptoms are not specific enough for a reliable condition match. Monitor changes and seek medical advice if they worsen or persist.",
+  warning:
+    "The symptoms are not specific enough for a reliable condition match. Monitor changes and seek medical advice if they worsen or persist.",
   dosage: [
     { label: "Advice", value: "Use OTC medicines only for clearly recognized symptoms and follow label directions." },
     { label: "Avoid", value: "Do not start antibiotics or prescription medicines without a clinician." }
@@ -96,18 +83,92 @@ const unknownSymptomProfile: DiseaseDefinition = {
 
 const diseaseKnowledgeBase: DiseaseDefinition[] = [
   {
+    condition: "Possible Cardiac / Chest Pain",
+    name: "Possible Cardiac / Chest Pain",
+    patterns: ["chest pain", "chest tightness", "chest pressure", "angina", "radiating arm pain"],
+    secondaryPatterns: ["shortness of breath", "dizziness", "nausea", "sweating"],
+    comboPairs: [["chest pain", "shortness of breath"]],
+    commonSymptoms: ["chest pain", "shortness of breath", "dizziness"],
+    baselineConfidence: 88,
+    priority: 10,
+    consultDoctorRequired: true,
+    warning:
+      "🚨 URGENT: Chest pain can signal a serious cardiac or pulmonary emergency. Seek immediate emergency medical care or call emergency services.",
+    dosage: [
+      { label: "Emergency", value: "Seek urgent clinical evaluation before self-medicating." },
+      { label: "Monitoring", value: "Check blood pressure and rest upright while awaiting medical help." }
+    ],
+    recommendedMedicineIds: ["aspirin-500", "bp-monitor-digital"],
+    homeCare: [
+      "Stop physical activity immediately and sit or rest upright.",
+      "Seek emergency medical attention if pain radiates to arm, jaw, or back.",
+      "Do not drive yourself to the hospital if pain is severe."
+    ]
+  },
+  {
+    condition: "Acute Respiratory Distress / Bronchospasm",
+    name: "Acute Respiratory Distress / Bronchospasm",
+    patterns: ["shortness of breath", "difficulty breathing", "wheezing", "breathless", "asthma"],
+    secondaryPatterns: ["cough", "chest pain", "fatigue", "sneezing"],
+    commonSymptoms: ["shortness of breath", "cough", "wheezing"],
+    baselineConfidence: 86,
+    priority: 8,
+    consultDoctorRequired: true,
+    warning:
+      "🚨 URGENT: Breathing difficulty requires prompt medical evaluation. Monitor oxygen levels (SpO2) and seek emergency care if lips turn bluish or breathing worsens.",
+    dosage: [
+      { label: "Respiratory", value: "Use prescribed inhaler or nebulizer therapy as directed by a clinician." },
+      { label: "Monitoring", value: "Check SpO2 with a pulse oximeter; seek emergency care if < 94%." }
+    ],
+    recommendedMedicineIds: ["nebulizer-kit", "pulse-oximeter", "levocetirizine-5"],
+    homeCare: [
+      "Sit upright in a calm, well-ventilated space and take slow breaths.",
+      "Avoid dust, smoke, cold air, and strong fumes.",
+      "Seek urgent medical care if shortness of breath escalates."
+    ]
+  },
+  {
+    condition: "Viral Exanthem / Fever with Rash",
+    name: "Viral Exanthem / Fever with Rash",
+    patterns: ["fever with rash"],
+    secondaryPatterns: ["fever", "skin rash", "rash", "body pain", "fatigue"],
+    comboPairs: [
+      ["fever", "skin rash"],
+      ["fever", "rash"]
+    ],
+    commonSymptoms: ["fever", "skin rash", "fatigue"],
+    baselineConfidence: 84,
+    priority: 5,
+    consultDoctorRequired: true,
+    warning:
+      "Fever accompanied by a rash should be evaluated by a physician to rule out viral exanthems, dengue, or drug reactions.",
+    dosage: [
+      { label: "Fever", value: "1 tablet Paracetamol 650mg every 6-8 hours if needed" },
+      { label: "Itching", value: "1 tablet Cetirizine 10mg once at bedtime" },
+      { label: "Caution", value: "Avoid NSAIDs/aspirin until dengue is ruled out by a doctor." }
+    ],
+    recommendedMedicineIds: ["paracetamol-650", "cetirizine-10", "giloy-ghanvati"],
+    homeCare: [
+      "Keep skin cool and wear loose cotton clothing.",
+      "Stay hydrated with water and ORS.",
+      "Consult a doctor promptly if rash spreads rapidly or does not blanch."
+    ]
+  },
+  {
     condition: "Viral Fever",
     name: "Viral Fever",
-    patterns: ["fever", "body pain", "chills", "fatigue", "headache", "temperature", "viral"],
+    patterns: ["fever", "viral", "temperature", "high temperature"],
+    secondaryPatterns: ["headache", "body pain", "fatigue", "chills"],
     commonSymptoms: ["fever", "headache", "body pain", "fatigue", "chills"],
     baselineConfidence: 90,
-    warning: "Monitor fever closely and consult a doctor if it exceeds 103°F, persists beyond 3 days, or you develop weakness or confusion.",
+    warning:
+      "Monitor fever closely and consult a doctor if it exceeds 103°F, persists beyond 3 days, or you develop weakness or confusion.",
     dosage: [
       { label: "Dosage", value: "1-2 tablets every 6-8 hours" },
       { label: "Duration", value: "Use for 3-5 days unless symptoms worsen" },
       { label: "Avoid", value: "Alcohol and duplicate paracetamol products" }
     ],
-    recommendedMedicineIds: ["paracetamol-650", "vitamin-c-1000", "ors-sachets"],
+    recommendedMedicineIds: ["paracetamol-650", "vitamin-c-1000", "ors-sachets", "digital-thermometer"],
     homeCare: [
       "Stay hydrated with water or ORS.",
       "Rest in a cool, well-ventilated room.",
@@ -116,37 +177,24 @@ const diseaseKnowledgeBase: DiseaseDefinition[] = [
     ]
   },
   {
-    condition: "Common Cold & Cough",
-    name: "Common Cold & Cough",
-    patterns: ["cold", "cough", "sneezing", "runny nose", "nasal congestion", "sore throat"],
-    commonSymptoms: ["cough", "cold", "runny nose", "sore throat", "sneezing"],
-    baselineConfidence: 85,
-    warning: "If cough persists for more than 2 weeks, or you develop chest pain or difficulty breathing, seek medical review.",
-    dosage: [
-      { label: "Dosage", value: "1-2 spoons of cough syrup three times daily" },
-      { label: "Duration", value: "Use for 5-7 days" },
-      { label: "Tips", value: "Stay hydrated and rest well." }
-    ],
-    recommendedMedicineIds: ["cough-syrup-100ml", "vitamin-c-1000", "cetirizine-10"],
-    homeCare: [
-      "Sip warm fluids and use steam inhalation for congestion.",
-      "Keep your throat moist with warm drinks.",
-      "Use a humidifier or breathe steam before bedtime."
-    ]
-  },
-  {
     condition: "Flu-Like Illness",
     name: "Flu-Like Illness",
-    patterns: ["flu", "influenza", "body ache", "muscle pain", "chills", "fatigue", "high temperature"],
+    patterns: ["flu", "influenza", "chills", "body ache", "muscle pain"],
+    secondaryPatterns: ["fever", "body pain", "fatigue", "headache", "cough"],
+    comboPairs: [
+      ["fever", "cough"],
+      ["fever", "chills"]
+    ],
     commonSymptoms: ["fever", "body pain", "fatigue", "chills", "headache"],
     baselineConfidence: 88,
-    warning: "Flu-like illness can worsen quickly. Seek care if you develop chest pain, shortness of breath, or lightheadedness.",
+    warning:
+      "Flu-like illness can worsen quickly. Seek care if you develop chest pain, shortness of breath, or lightheadedness.",
     dosage: [
-      { label: "Dosage", value: "1-2 tablets every 6-8 hours" },
+      { label: "Dosage", value: "1 tablet Dolo 650mg every 6-8 hours" },
       { label: "Duration", value: "Use for 5-7 days" },
       { label: "Advice", value: "Rest and hydrate aggressively." }
     ],
-    recommendedMedicineIds: ["paracetamol-650", "ginger-turmeric", "vitamin-c-1000"],
+    recommendedMedicineIds: ["dolo-650", "vitamin-c-1000", "tulsi-drops", "pulse-oximeter"],
     homeCare: [
       "Get adequate rest and avoid strenuous activity.",
       "Drink warm fluids and electrolyte drinks.",
@@ -154,14 +202,59 @@ const diseaseKnowledgeBase: DiseaseDefinition[] = [
     ]
   },
   {
+    condition: "Acute Pharyngitis / Sore Throat",
+    name: "Acute Pharyngitis / Sore Throat",
+    patterns: ["sore throat", "throat pain", "tonsillitis", "difficulty swallowing", "scratchy throat"],
+    secondaryPatterns: ["fever", "cough", "cold"],
+    commonSymptoms: ["sore throat", "fever", "cough"],
+    baselineConfidence: 83,
+    consultDoctorRequired: true,
+    warning:
+      "If sore throat is accompanied by high fever, swollen tonsils, or white patches, consult a doctor before taking antibiotics.",
+    dosage: [
+      { label: "Prescription", value: "Azithromycin 500mg requires a verified doctor prescription" },
+      { label: "Soothing", value: "Use Tulsi drops in warm water 2-3 times daily" }
+    ],
+    recommendedMedicineIds: ["azithromycin-500", "tulsi-drops", "paracetamol-650"],
+    homeCare: [
+      "Gargle with warm salt water 3-4 times daily.",
+      "Sip warm herbal fluids and rest your voice.",
+      "Avoid cold drinks and smoky environments."
+    ]
+  },
+  {
+    condition: "Common Cold & Cough",
+    name: "Common Cold & Cough",
+    patterns: ["cold", "cough", "runny nose", "nasal congestion", "blocked nose"],
+    secondaryPatterns: ["sore throat", "sneezing", "headache"],
+    commonSymptoms: ["cough", "cold", "runny nose", "sore throat", "sneezing"],
+    baselineConfidence: 85,
+    warning:
+      "If cough persists for more than 2 weeks, or you develop chest pain or difficulty breathing, seek medical review.",
+    dosage: [
+      { label: "Dosage", value: "1 tablet Cetirizine 10mg once at night + Vitamin C daily" },
+      { label: "Duration", value: "Use for 5-7 days" },
+      { label: "Tips", value: "Stay hydrated and use steam inhalation." }
+    ],
+    recommendedMedicineIds: ["cetirizine-10", "tulsi-drops", "vitamin-c-1000"],
+    homeCare: [
+      "Sip warm fluids and use steam inhalation for congestion.",
+      "Keep your throat moist with warm drinks.",
+      "Use a humidifier or breathe steam before bedtime."
+    ]
+  },
+  {
     condition: "Allergic Rhinitis",
     name: "Allergic Rhinitis",
-    patterns: ["allergy", "sneezing", "itchy eyes", "runny nose", "nasal congestion", "dust"],
+    patterns: ["allergy", "sneezing", "itchy eyes", "dust allergy", "pollen"],
+    secondaryPatterns: ["runny nose", "nasal congestion", "cold"],
+    comboPairs: [["sneezing", "runny nose"]],
     commonSymptoms: ["sneezing", "runny nose", "itchy eyes", "nasal congestion"],
-    baselineConfidence: 80,
-    warning: "Allergic symptoms are usually not dangerous, but consult a doctor if you develop wheezing or facial swelling.",
+    baselineConfidence: 82,
+    warning:
+      "Allergic symptoms are usually not dangerous, but consult a doctor if you develop wheezing or facial swelling.",
     dosage: [
-      { label: "Dosage", value: "1 tablet once daily" },
+      { label: "Dosage", value: "1 tablet Levocetirizine 5mg once daily" },
       { label: "Duration", value: "Continue until allergen exposure decreases" },
       { label: "Avoid", value: "Avoid known allergens and dusty environments." }
     ],
@@ -173,15 +266,37 @@ const diseaseKnowledgeBase: DiseaseDefinition[] = [
     ]
   },
   {
+    condition: "Skin Rash / Contact Dermatitis",
+    name: "Skin Rash / Contact Dermatitis",
+    patterns: ["skin rash", "rash", "hives", "itchy skin", "urticaria", "dermatitis"],
+    secondaryPatterns: ["allergy", "itching", "sneezing"],
+    commonSymptoms: ["skin rash", "itching"],
+    baselineConfidence: 82,
+    warning:
+      "Seek urgent care if a rash spreads rapidly, blisters, or is accompanied by facial swelling or difficulty breathing.",
+    dosage: [
+      { label: "Oral", value: "1 tablet Cetirizine 10mg or Levocetirizine 5mg once daily" },
+      { label: "Topical", value: "Clean affected skin gently; avoid harsh soaps and scratching." }
+    ],
+    recommendedMedicineIds: ["cetirizine-10", "levocetirizine-5", "savlon-antiseptic"],
+    homeCare: [
+      "Avoid potential triggers such as new detergents, soaps, or allergens.",
+      "Apply a cool damp compress to soothe itching.",
+      "Wear loose, breathable cotton fabrics."
+    ]
+  },
+  {
     condition: "Migraine & Severe Headache",
     name: "Migraine & Severe Headache",
-    patterns: ["migraine", "severe headache", "throbbing", "one side", "light sensitivity", "nausea"],
+    patterns: ["migraine", "headache", "severe headache", "throbbing", "light sensitivity"],
+    secondaryPatterns: ["nausea", "dizziness"],
     commonSymptoms: ["headache", "nausea", "light sensitivity"],
-    baselineConfidence: 78,
-    warning: "If headache is sudden, severe, or accompanied by weakness or vision changes, seek immediate medical attention.",
+    baselineConfidence: 80,
+    warning:
+      "If headache is sudden, severe, or accompanied by weakness or vision changes, seek immediate medical attention.",
     dosage: [
-      { label: "Dosage", value: "1-2 tablets at first sign of headache" },
-      { label: "Duration", value: "Repeat every 4-6 hours if needed, max 3 times daily" },
+      { label: "Dosage", value: "1 tablet Ibuprofen 400mg at first sign of headache" },
+      { label: "Duration", value: "Repeat every 6-8 hours with food if needed, max 3 times daily" },
       { label: "Avoid", value: "Avoid bright lights and loud noises." }
     ],
     recommendedMedicineIds: ["ibuprofen-400", "aspirin-500"],
@@ -192,18 +307,45 @@ const diseaseKnowledgeBase: DiseaseDefinition[] = [
     ]
   },
   {
+    condition: "Vertigo / Orthostatic Dizziness",
+    name: "Vertigo / Orthostatic Dizziness",
+    patterns: ["dizziness", "vertigo", "lightheaded", "dizzy", "spinning", "fainting"],
+    secondaryPatterns: ["nausea", "fatigue", "headache"],
+    commonSymptoms: ["dizziness", "nausea", "fatigue"],
+    baselineConfidence: 78,
+    consultDoctorRequired: true,
+    warning:
+      "Dizziness can stem from dehydration, blood pressure changes, or inner ear issues. Seek urgent care if paired with chest pain, slurred speech, or fainting.",
+    dosage: [
+      { label: "Hydration", value: "Sip 1 sachet ORS dissolved in water slowly over 30-60 minutes" },
+      { label: "Monitoring", value: "Check blood pressure sitting and standing." }
+    ],
+    recommendedMedicineIds: ["ors-sachets", "bp-monitor-digital", "vitamin-b12-inj"],
+    homeCare: [
+      "Sit or lie down immediately until the spinning sensation passes.",
+      "Stand up slowly from sitting or lying positions.",
+      "Hydrate steadily and avoid sudden head movements."
+    ]
+  },
+  {
     condition: "Gastroenteritis",
     name: "Gastroenteritis",
-    patterns: ["diarrhea", "vomiting", "nausea", "abdominal pain", "stomach cramps", "loose motion"],
+    patterns: ["diarrhea", "vomiting", "loose motion", "food poisoning", "stomach flu"],
+    secondaryPatterns: ["nausea", "abdominal pain", "stomach cramps", "fever"],
+    comboPairs: [
+      ["vomiting", "diarrhea"],
+      ["nausea", "vomiting"]
+    ],
     commonSymptoms: ["nausea", "vomiting", "diarrhea", "abdominal pain"],
-    baselineConfidence: 83,
-    warning: "Persistent vomiting or diarrhea for more than 24 hours requires medical review to prevent dehydration.",
+    baselineConfidence: 84,
+    warning:
+      "Persistent vomiting or diarrhea for more than 24 hours requires medical review to prevent dehydration.",
     dosage: [
       { label: "Dosage", value: "Small frequent sips of ORS or electrolyte drink" },
       { label: "Duration", value: "Use until hydration is restored" },
-      { label: "Avoid", value: "Avoid spicy and fatty foods until symptoms ease." }
+      { label: "Avoid", value: "Avoid spicy, dairy, and fatty foods until symptoms ease." }
     ],
-    recommendedMedicineIds: ["ors-sachets", "vitamin-c-1000"],
+    recommendedMedicineIds: ["ors-sachets", "ondansetron-inj", "triphala-tablets"],
     homeCare: [
       "Sip clear fluids steadily.",
       "Eat bland foods like rice and toast when able.",
@@ -213,20 +355,82 @@ const diseaseKnowledgeBase: DiseaseDefinition[] = [
   {
     condition: "Acid Reflux & Indigestion",
     name: "Acid Reflux & Indigestion",
-    patterns: ["acid", "reflux", "heartburn", "indigestion", "stomach pain", "GERD"],
-    commonSymptoms: ["indigestion", "heartburn", "stomach pain"],
-    baselineConfidence: 75,
+    patterns: ["indigestion", "acid", "reflux", "heartburn", "acidity", "gerd", "bloating"],
+    secondaryPatterns: ["abdominal pain", "stomach pain", "nausea"],
+    commonSymptoms: ["indigestion", "heartburn", "stomach pain", "abdominal pain"],
+    baselineConfidence: 79,
     warning: "If you experience chest pain or vomiting blood, seek immediate medical attention.",
     dosage: [
-      { label: "Dosage", value: "1 tablet once daily before breakfast" },
+      { label: "Dosage", value: "1 tablet Pantoprazole 40mg or Omeprazole 20mg before breakfast" },
       { label: "Duration", value: "Take for 7-14 days as needed" },
       { label: "Avoid", value: "Avoid spicy, fatty, and late-night meals." }
     ],
-    recommendedMedicineIds: ["omeprazole-20", "vitamin-c-1000"],
+    recommendedMedicineIds: ["pantoprazole-40", "omeprazole-20", "triphala-tablets"],
     homeCare: [
       "Eat smaller meals more frequently.",
       "Avoid lying down immediately after eating.",
       "Elevate the head of the bed at night."
+    ]
+  },
+  {
+    condition: "Abdominal Pain / Gastritis",
+    name: "Abdominal Pain / Gastritis",
+    patterns: ["abdominal pain", "stomach pain", "stomach cramps", "gastritis"],
+    secondaryPatterns: ["nausea", "indigestion"],
+    commonSymptoms: ["abdominal pain", "nausea"],
+    baselineConfidence: 77,
+    warning:
+      "Severe, worsening, or right-lower abdominal pain with fever requires immediate clinical evaluation to rule out appendicitis or acute infection.",
+    dosage: [
+      { label: "Dosage", value: "1 tablet Pantoprazole 40mg before breakfast; sip ORS if dehydrated" },
+      { label: "Avoid", value: "Avoid NSAIDs (ibuprofen/aspirin) on an empty or irritated stomach." }
+    ],
+    recommendedMedicineIds: ["pantoprazole-40", "ors-sachets", "triphala-tablets"],
+    homeCare: [
+      "Eat light, bland meals and sip warm water.",
+      "Avoid caffeine, spicy foods, and carbonated beverages.",
+      "Seek urgent review if pain localizes sharply or worsens."
+    ]
+  },
+  {
+    condition: "Joint & Musculoskeletal Pain",
+    name: "Joint & Musculoskeletal Pain",
+    patterns: ["joint pain", "body pain", "muscle pain", "arthritis", "sprain", "back pain", "stiffness"],
+    secondaryPatterns: ["fatigue"],
+    comboPairs: [["joint pain", "body pain"]],
+    commonSymptoms: ["joint pain", "body pain"],
+    baselineConfidence: 81,
+    warning:
+      "Consult a doctor if joint swelling, redness, warmth, or pain after injury prevents weight-bearing.",
+    dosage: [
+      { label: "Dosage", value: "1 tablet Ibuprofen 400mg every 8 hours after food" },
+      { label: "Support", value: "Apply compression support with crepe bandage if sprained." }
+    ],
+    recommendedMedicineIds: ["ibuprofen-400", "diclofenac-sodium-inj", "bandage-roll"],
+    homeCare: [
+      "Rest the affected joint and avoid heavy lifting.",
+      "Apply ice for acute swelling or warm compress for stiffness.",
+      "Perform gentle stretching once acute pain subsides."
+    ]
+  },
+  {
+    condition: "Fatigue & Nutritional Weakness",
+    name: "Fatigue & Nutritional Weakness",
+    patterns: ["fatigue", "tiredness", "weakness", "exhaustion", "lethargy"],
+    secondaryPatterns: ["dizziness"],
+    commonSymptoms: ["fatigue"],
+    baselineConfidence: 75,
+    warning:
+      "Persistent unexplained fatigue lasting over 2 weeks should be evaluated with blood tests (CBC, Vitamin B12, thyroid, glucose).",
+    dosage: [
+      { label: "Daily", value: "1 tablet Vitamin C 1000mg daily with balanced meals" },
+      { label: "Recovery", value: "Ensure 7-8 hours of sleep and adequate hydration." }
+    ],
+    recommendedMedicineIds: ["vitamin-c-1000", "ashwagandha-churna", "chyawanprash-500g"],
+    homeCare: [
+      "Prioritize consistent sleep and hydration.",
+      "Include iron- and B12-rich foods in meals.",
+      "Schedule a routine lab checkup if fatigue persists."
     ]
   }
 ];
@@ -241,43 +445,59 @@ function formatSymptomName(value: string) {
 }
 
 function getMedicinesByIds(ids: string[]) {
-  return medicines.filter((item: any) => ids.includes(item.id));
+  const byId = new Map(medicines.map((item) => [item.id, item]));
+  return ids.map((id) => byId.get(id)).filter((item): item is (typeof medicines)[number] => Boolean(item));
+}
+
+function scoreDisease(item: DiseaseDefinition, normalizedText: string, normalizedSymptoms: string[]) {
+  const hasToken = (token: string) =>
+    normalizedText.includes(token) || normalizedSymptoms.some((symptom) => symptom.includes(token));
+
+  const matchedPrimary = item.patterns.filter(hasToken);
+  const matchedSecondary = (item.secondaryPatterns ?? []).filter(hasToken);
+  const matchedComboPairs = (item.comboPairs ?? []).filter(([a, b]) => hasToken(a) && hasToken(b));
+
+  if (matchedPrimary.length === 0 && matchedComboPairs.length === 0) {
+    return { item, score: 0, matchedPatterns: [] as string[] };
+  }
+
+  const exactCommon = item.commonSymptoms.filter((symptom) =>
+    normalizedSymptoms.includes(normalizeText(symptom))
+  );
+
+  const rawMatchScore =
+    matchedPrimary.length * 4 +
+    matchedSecondary.length * 1.5 +
+    matchedComboPairs.length * 6 +
+    exactCommon.length * 1;
+
+  return {
+    item,
+    score: rawMatchScore + (item.priority ?? 0),
+    matchedPatterns: [...matchedPrimary, ...matchedSecondary]
+  };
 }
 
 function findSymptomProfile(text: string, symptoms: string[]) {
   const normalizedText = normalizeText(text);
   const normalizedSymptoms = symptoms.map(normalizeText);
-  const scored = diseaseKnowledgeBase.map((item) => {
-    const matchedPatterns = item.patterns.filter((pattern) =>
-      normalizedText.includes(pattern) || normalizedSymptoms.some((symptom) => symptom.includes(pattern))
-    );
-    const score =
-      matchedPatterns.length * 2 +
-      item.commonSymptoms.filter((symptom) => normalizedSymptoms.includes(normalizeText(symptom))).length;
-    return { item, score, matchedPatterns };
-  });
+  const scored = diseaseKnowledgeBase
+    .map((item) => scoreDisease(item, normalizedText, normalizedSymptoms))
+    .sort((a, b) => b.score - a.score);
 
-  const bestMatch = scored.sort((a, b) => b.score - a.score)[0];
+  const bestMatch = scored[0];
   return bestMatch && bestMatch.score > 0 ? bestMatch.item : unknownSymptomProfile;
 }
 
 function getPossibleConditions(text: string, symptoms: string[]) {
   const normalizedText = normalizeText(text);
-  const scored = diseaseKnowledgeBase.map((item) => {
-    const score = item.patterns.reduce((acc, pattern) => {
-      if (normalizedText.includes(pattern)) {
-        return acc + 2;
-      }
-      return acc + (symptoms.some((symptom) => normalizeText(symptom).includes(pattern)) ? 1 : 0);
-    }, 0);
-    return { condition: item.name, score };
-  });
-
-  const matches = scored
-    .filter((item) => item.score > 0)
+  const normalizedSymptoms = symptoms.map(normalizeText);
+  const matches = diseaseKnowledgeBase
+    .map((item) => scoreDisease(item, normalizedText, normalizedSymptoms))
+    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
-    .map((item) => item.condition);
+    .map((entry) => entry.item.name);
 
   return matches.length > 0 ? matches : [unknownSymptomProfile.name];
 }
@@ -337,7 +557,12 @@ function extractSymptomsFromText(notes: string, selectedSymptoms: string[]) {
     [/\bhead\s*(ache|pain)\b/, "Headache"],
     [/\bhigh\s+temperature\b/, "Fever"],
     [/\brunny\s+nose\b/, "Runny nose"],
-    [/\bsore\s+throat\b/, "Sore throat"]
+    [/\bsore\s+throat\b/, "Sore throat"],
+    [/\bchest\s+(pain|tightness|pressure)\b/, "Chest pain"],
+    [/\bshortness\s+of\s+breath\b|\bbreathless\b|\bdifficulty\s+breathing\b/, "Shortness of breath"],
+    [/\bskin\s+rash\b|\brash\b/, "Skin rash"],
+    [/\bjoint\s+(pain|ache)\b/, "Joint pain"],
+    [/\babdominal\s+pain\b|\bstomach\s+(pain|ache|cramps)\b/, "Abdominal pain"]
   ];
 
   aliases.forEach(([pattern, symptom]) => {
@@ -347,7 +572,7 @@ function extractSymptomsFromText(notes: string, selectedSymptoms: string[]) {
   });
 
   diseaseKnowledgeBase.forEach((condition) => {
-    condition.patterns.forEach((pattern) => {
+    [...condition.patterns, ...(condition.secondaryPatterns ?? [])].forEach((pattern) => {
       if (text.includes(pattern)) {
         const formatted = formatSymptomName(pattern);
         candidates.add(formatted);
@@ -392,6 +617,10 @@ function buildHomeCareRecommendations(profile: { condition: string; homeCare?: s
 function getDynamicWarning(condition: string, baseWarning: string, severity: number, duration: string): string {
   if (severity >= 8) {
     switch (condition) {
+      case "Possible Cardiac / Chest Pain":
+        return "🚨 EMERGENCY: Severe chest pain requires immediate emergency medical evaluation. Do not ignore radiating pain or breathlessness.";
+      case "Acute Respiratory Distress / Bronchospasm":
+        return "🚨 EMERGENCY: Severe breathing difficulty requires urgent medical care. Monitor SpO2 and seek immediate help.";
       case "Viral Fever":
         return "🚨 HIGH SEVERITY FEVER: Seek medical consultation immediately. High fever can indicate a serious underlying infection or complication.";
       case "Common Cold & Cough":
@@ -400,18 +629,20 @@ function getDynamicWarning(condition: string, baseWarning: string, severity: num
         return "🚨 SEVERE FLU SYMPTOMS: High risk of complications (e.g., secondary infection). Seek medical advice within 24 hours.";
       case "Allergic Rhinitis":
       case "Seasonal Allergy":
+      case "Skin Rash / Contact Dermatitis":
         return "🚨 WARNING: Severe allergy symptoms detected. Monitor closely for signs of anaphylaxis (difficulty breathing, swallowing, or swelling). Seek emergency care if these occur.";
       case "Migraine & Severe Headache":
         return "🚨 ACUTE HEADACHE: Severe throbbing headache. If this is the worst headache of your life, or accompanied by stiff neck, fever, or confusion, seek emergency care immediately.";
       case "Gastroenteritis":
         return "🚨 SEVERE GASTROENTERITIS: High risk of severe dehydration and electrolyte imbalance. Seek intravenous rehydration therapy or clinical evaluation immediately.";
       case "Acid Reflux & Indigestion":
-        return "🚨 WARNING: Severe chest burning or pain. Note that severe upper abdominal/chest pain can mimic cardiac events. Seek immediate medical care if chest pain radiates to your arm or jaw.";
+      case "Abdominal Pain / Gastritis":
+        return "🚨 WARNING: Severe chest or abdominal pain can mimic cardiac or acute surgical emergencies. Seek immediate medical care if pain intensifies or radiates.";
       default:
         return `🚨 HIGH SEVERITY ALERT: Severe symptoms detected (${severity}/10). Consult a healthcare professional within 24 hours for a proper clinical evaluation.`;
     }
   }
-  
+
   if (duration === "2+ weeks") {
     return `⚠️ CHRONIC SYMPTOMS: These symptoms have lasted for ${duration}. ${baseWarning}`;
   }
@@ -443,11 +674,12 @@ function buildGeneralWarnings(profile: { condition: string; warning: string }, s
   return warnings.filter(Boolean);
 }
 
-function shouldConsultDoctor(profile: { condition: string; warning?: string }, severity: number, duration: string) {
+function shouldConsultDoctor(profile: DiseaseDefinition, severity: number, duration: string) {
   return (
+    Boolean(profile.consultDoctorRequired) ||
     severity >= 8 ||
     duration === "2+ weeks" ||
-    /infection|suspected bacterial|flu-like|migraine|chest pain|difficulty breathing/i.test(profile.condition)
+    /infection|suspected bacterial|flu-like|migraine|chest pain|respiratory|cardiac|rash/i.test(profile.condition)
   );
 }
 
@@ -465,7 +697,7 @@ function calculateConfidence(confidenceValue: number, severity: number, duration
 
 function buildSafetyChecks(
   profile: { medications?: string[]; allergies?: string[] } = {},
-  recommendedMedicines: any[],
+  recommendedMedicines: typeof medicines,
   severity = 5,
   duration = "2-3 days"
 ): SymptomSafetyCheck[] {
@@ -503,23 +735,18 @@ function buildSafetyChecks(
       message: "NSAIDs may increase bleeding risk with blood thinners. Consult your doctor before use."
     },
     {
-      medicineIds: ["omeprazole-20"],
+      medicineIds: ["omeprazole-20", "pantoprazole-40"],
       userMedPatterns: ["metformin"],
-      message: "Omeprazole may affect vitamin B12 absorption. Monitor levels if taking for extended periods."
+      message: "Proton pump inhibitors may affect vitamin B12 absorption. Monitor levels if taking for extended periods."
     },
     {
       medicineIds: ["levocetirizine-5", "cetirizine-10"],
       userMedPatterns: ["alcohol"],
       message: "Avoid alcohol with antihistamines as it may cause drowsiness and impaired judgment."
-    },
-    {
-      medicineIds: ["cough-syrup-100ml"],
-      userMedPatterns: ["maois", "antidepressant"],
-      message: "Some cough syrups may interact with certain antidepressants. Verify with your doctor."
     }
   ];
 
-  recommendedMedicines.forEach((medicine: any) => {
+  recommendedMedicines.forEach((medicine) => {
     allergyRules.forEach((rule) => {
       if (allergies.includes(rule.allergy) && rule.medicineIds.includes(medicine.id)) {
         checks.push({ type: "allergy", medicineId: medicine.id, message: rule.message });
@@ -536,7 +763,10 @@ function buildSafetyChecks(
     });
   });
 
-  if (recommendedMedicines.some((item) => item.id === "paracetamol-650") && medications.some((med) => /paracetamol|dolo|acetaminophen/.test(med))) {
+  if (
+    recommendedMedicines.some((item) => item.id === "paracetamol-650" || item.id === "dolo-650") &&
+    medications.some((med) => /paracetamol|dolo|acetaminophen/.test(med))
+  ) {
     checks.push({
       type: "duplicate",
       message: "Your profile contains another paracetamol-based medicine. Avoid duplicate dosing unless your doctor advises otherwise."
@@ -593,8 +823,8 @@ export function analyzeSymptomInput(
     severity: `${parsedSeverity}/10`,
     possibleConditions: getPossibleConditions(searchText, extractedSymptoms),
     possibleDiseases: getPossibleConditions(searchText, extractedSymptoms),
-    medicines: recommendedMedicines.map((medicine: any) => medicine.name),
-    recommendedMedicines: recommendedMedicines.map((medicine: any) => medicine.name),
+    medicines: recommendedMedicines.map((medicine) => medicine.name),
+    recommendedMedicines: recommendedMedicines.map((medicine) => medicine.name),
     homeCare: buildHomeCareRecommendations(profileMatch, parsedDuration),
     warnings: buildGeneralWarnings(profileMatch, parsedSeverity, parsedDuration),
     consultDoctor: shouldConsultDoctor(profileMatch, parsedSeverity, parsedDuration),

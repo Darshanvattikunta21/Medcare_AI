@@ -1,9 +1,10 @@
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import {
   CategoryCards, Hero, MedicineCards, MobileScreen,
   NotificationCards, OrderCards, SectionTitle
 } from "../components/mobile-ui";
 import { ApiDiagnosticTerminal } from "../components/api-diagnostic-terminal";
+import { PharmaHomeView } from "../components/pharma-home-view";
 import { useAppSnapshot } from "../lib/use-app-snapshot";
 import { useAuth } from "../lib/use-auth";
 import { Pressable, Text, View, StyleSheet } from "react-native";
@@ -31,9 +32,23 @@ const quickLinks = [
 ];
 
 export default function HomeScreen() {
+  const router = useRouter();
   const { snapshot } = useAppSnapshot();
   const { user } = useAuth();
+  const isPharma = user?.role === "pharmacist" || user?.role === "admin";
   const firstName = user?.name ? user.name.split(" ")[0] : "Ravi";
+
+  if (isPharma) {
+    return (
+      <MobileScreen
+        activePath="/"
+        title="CityCare Pharmacy Hub"
+        subtitle="License #DL-MH-2026-8849 · Live Dispensing"
+      >
+        <PharmaHomeView />
+      </MobileScreen>
+    );
+  }
 
   return (
     <MobileScreen activePath="/" title={`Good Morning, ${firstName} 👋`} subtitle="How are you feeling today?">
@@ -67,8 +82,18 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      <SectionTitle title="Categories" action="See all" />
-      <CategoryCards />
+      <SectionTitle
+        title="Categories"
+        action="See all"
+        onActionPress={() => router.push("/catalog")}
+      />
+      <CategoryCards
+        onSelect={(catId) => {
+          if (catId) {
+            router.push({ pathname: "/catalog", params: { category: catId } });
+          }
+        }}
+      />
 
       <SectionTitle title="Recommended for you" action="Top picks" />
       <MedicineCards />

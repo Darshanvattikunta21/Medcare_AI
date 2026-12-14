@@ -266,6 +266,168 @@ export const medicines: Medicine[] = [
     category: "tablets",
     description: "Non-drowsy 2nd-gen antihistamine for allergic rhinitis."
   },
+  {
+    id: "montelukast-10",
+    name: "Montelukast 10mg",
+    brand: "Cipla",
+    price: "₹115",
+    tag: "Allergy",
+    category: "tablets",
+    description: "Leukotriene receptor antagonist for allergic rhinitis and asthma prevention."
+  },
+  {
+    id: "fexofenadine-120",
+    name: "Fexofenadine 120mg (Allegra)",
+    brand: "Sanofi",
+    price: "₹185",
+    tag: "Anti-allergy",
+    category: "tablets",
+    description: "Fast-acting non-sedating antihistamine for sneezing and hives."
+  },
+  {
+    id: "amlodipine-5",
+    name: "Amlodipine 5mg",
+    brand: "Pfizer",
+    price: "₹38",
+    tag: "Blood Pressure",
+    category: "tablets",
+    description: "Calcium channel blocker for daily hypertension and angina control."
+  },
+  {
+    id: "telmisartan-40",
+    name: "Telmisartan 40mg",
+    brand: "Glenmark",
+    price: "₹92",
+    tag: "Blood Pressure",
+    category: "tablets",
+    description: "ARB medication for 24-hour blood pressure and cardiovascular protection."
+  },
+  {
+    id: "losartan-50",
+    name: "Losartan 50mg",
+    brand: "Torrent Pharma",
+    price: "₹68",
+    tag: "Blood Pressure",
+    category: "tablets",
+    description: "Angiotensin II blocker supporting blood pressure and kidney health."
+  },
+  {
+    id: "glimepiride-2",
+    name: "Glimepiride 2mg",
+    brand: "Sanofi",
+    price: "₹88",
+    tag: "Diabetes",
+    category: "tablets",
+    description: "Once-daily sulfonylurea tablet to help manage Type 2 blood sugar."
+  },
+  {
+    id: "rosuvastatin-10",
+    name: "Rosuvastatin 10mg",
+    brand: "AstraZeneca",
+    price: "₹165",
+    tag: "Cholesterol",
+    category: "tablets",
+    description: "High-potency statin to reduce LDL cholesterol and triglycerides."
+  },
+  {
+    id: "levothyroxine-50",
+    name: "Levothyroxine 50mcg",
+    brand: "Abbott",
+    price: "₹112",
+    tag: "Thyroid",
+    category: "tablets",
+    description: "Morning thyroid hormone replacement for hypothyroidism management."
+  },
+  {
+    id: "ondansetron-4",
+    name: "Ondansetron 4mg (Emeset)",
+    brand: "Cipla",
+    price: "₹48",
+    tag: "Nausea Relief",
+    category: "tablets",
+    description: "Fast-acting oral antiemetic tablet for nausea and vomiting."
+  },
+  {
+    id: "domperidone-10",
+    name: "Domperidone 10mg",
+    brand: "Torrent Pharma",
+    price: "₹34",
+    tag: "Digestion",
+    category: "tablets",
+    description: "Prokinetic tablet to relieve nausea, bloating, and gastric fullness."
+  },
+  {
+    id: "loperamide-2",
+    name: "Loperamide 2mg (Imodium)",
+    brand: "Johnson & Johnson",
+    price: "₹29",
+    tag: "Digestion",
+    category: "tablets",
+    description: "Rapidly controls acute diarrhea and reduces fluid loss."
+  },
+  {
+    id: "cefixime-200",
+    name: "Cefixime 200mg",
+    brand: "Alkem Labs",
+    price: "₹118",
+    tag: "Rx",
+    category: "tablets",
+    description: "Prescription 3rd-generation cephalosporin for bacterial infections."
+  },
+  {
+    id: "ciprofloxacin-500",
+    name: "Ciprofloxacin 500mg",
+    brand: "Cipla",
+    price: "₹76",
+    tag: "Rx",
+    category: "tablets",
+    description: "Prescription fluoroquinolone antibiotic for UTI and enteric infections."
+  },
+  {
+    id: "diclofenac-50",
+    name: "Diclofenac 50mg (Voveran)",
+    brand: "Novartis",
+    price: "₹54",
+    tag: "Pain Relief",
+    category: "tablets",
+    description: "Potent NSAID for joint pain, sprains, and musculoskeletal inflammation."
+  },
+  {
+    id: "vitamin-d3-60k",
+    name: "Vitamin D3 60,000 IU",
+    brand: "Alkem Labs",
+    price: "₹135",
+    tag: "Vitamin",
+    category: "tablets",
+    description: "Weekly cholecalciferol softgel for bone strength and immunity."
+  },
+  {
+    id: "zinc-bcomplex",
+    name: "B-Complex + Zinc (Becosules)",
+    brand: "Pfizer",
+    price: "₹49",
+    tag: "Supplement",
+    category: "tablets",
+    description: "Daily multivitamin capsule for energy metabolism and mouth ulcer healing."
+  },
+  {
+    id: "calcium-d3",
+    name: "Calcium + Vitamin D3 (Shelcal)",
+    brand: "Torrent Pharma",
+    price: "₹128",
+    tag: "Bone Health",
+    category: "tablets",
+    description: "Elemental calcium 500mg with Vitamin D3 for bone density support."
+  },
+  {
+    id: "ferrous-folic",
+    name: "Iron + Folic Acid (Autrin)",
+    brand: "Pfizer",
+    price: "₹96",
+    tag: "Supplement",
+    category: "tablets",
+    description: "Hematinic capsule to replenish hemoglobin and treat iron deficiency."
+  },
 
   // ── Injections ─────────────────────────────────────────────────────────────
   {
@@ -340,6 +502,69 @@ export const medicines: Medicine[] = [
     category: "injections",
     description: "Purified chick embryo cell vaccine for animal bite rabies prophylaxis."
   },
+  {
+    id: "insulin-lispro",
+    name: "Insulin Lispro Rapid-Acting",
+    brand: "Humalog (Eli Lilly)",
+    price: "₹980",
+    tag: "Rx",
+    category: "injections",
+    description: "Fast-acting mealtime insulin pen cartridge for post-meal glucose control."
+  },
+  {
+    id: "pantoprazole-iv-40",
+    name: "Pantoprazole IV 40mg",
+    brand: "Sun Pharma",
+    price: "₹58",
+    tag: "Rx",
+    category: "injections",
+    description: "Intravenous acid-suppressant vial for acute gastritis and GI bleeding."
+  },
+  {
+    id: "amoxicillin-clav-inj",
+    name: "Co-Amoxiclav 1.2g Injection",
+    brand: "Augmentin (GSK)",
+    price: "₹145",
+    tag: "Rx",
+    category: "injections",
+    description: "Broad-spectrum IV antibiotic for severe respiratory and soft-tissue infections."
+  },
+  {
+    id: "paracetamol-iv-1g",
+    name: "Paracetamol IV Infusion 100ml",
+    brand: "Cipla",
+    price: "₹110",
+    tag: "Fever Relief",
+    category: "injections",
+    description: "Ready-to-use intravenous antipyretic infusion for high hospital fever."
+  },
+  {
+    id: "enoxaparin-40",
+    name: "Enoxaparin 40mg Syringe",
+    brand: "Clexane (Sanofi)",
+    price: "₹460",
+    tag: "Rx",
+    category: "injections",
+    description: "Low-molecular-weight heparin prefilled syringe for DVT prophylaxis."
+  },
+  {
+    id: "iron-sucrose-inj",
+    name: "Iron Sucrose 100mg Injection",
+    brand: "Orofer-S (Emcure)",
+    price: "₹240",
+    tag: "Supplement",
+    category: "injections",
+    description: "Parenteral iron therapy for rapid correction of severe iron deficiency anemia."
+  },
+  {
+    id: "hepatitis-b-vaccine",
+    name: "Hepatitis B Vaccine",
+    brand: "Genevac-B (Serum Institute)",
+    price: "₹195",
+    tag: "Vaccine",
+    category: "injections",
+    description: "Recombinant DNA vaccine for long-term Hepatitis B immunity."
+  },
 
   // ── Devices ────────────────────────────────────────────────────────────────
   {
@@ -395,6 +620,87 @@ export const medicines: Medicine[] = [
     tag: "Fitness",
     category: "devices",
     description: "Precision tempered glass electronic body weight scale with step-on technology."
+  },
+  {
+    id: "infrared-thermometer",
+    name: "Infrared Forehead Thermometer",
+    brand: "Dr. Morepen",
+    price: "₹1,199",
+    tag: "Essential",
+    category: "devices",
+    description: "1-second non-contact fever thermometer with fever alarm backlight."
+  },
+  {
+    id: "steam-vaporizer",
+    name: "Electric Steam Vaporizer",
+    brand: "Rossmax",
+    price: "₹399",
+    tag: "Respiratory",
+    category: "devices",
+    description: "Dual-attachment facial steamer and nasal inhaler for cold and sinus relief."
+  },
+  {
+    id: "heating-pad-ortho",
+    name: "Orthopedic Electric Heating Pad",
+    brand: "Flamingo",
+    price: "₹799",
+    tag: "Pain Relief",
+    category: "devices",
+    description: "3-temperature washable heat belt for backache, cramps, and muscle stiffness."
+  },
+  {
+    id: "peak-flow-meter",
+    name: "Peak Expiratory Flow Meter",
+    brand: "Cipla Breathefree",
+    price: "₹450",
+    tag: "Respiratory",
+    category: "devices",
+    description: "Handheld lung-function monitor for tracking daily asthma airflow."
+  },
+  {
+    id: "pill-organizer-7d",
+    name: "7-Day AM/PM Pill Organizer",
+    brand: "HealthSense",
+    price: "₹249",
+    tag: "Utility",
+    category: "devices",
+    description: "BPA-free weekly medication box with 14 snap-shut morning and evening compartments."
+  },
+  {
+    id: "digital-tens-unit",
+    name: "TENS Pain Relief Massager",
+    brand: "Beurer",
+    price: "₹1,899",
+    tag: "Pain Relief",
+    category: "devices",
+    description: "Dual-channel transcutaneous electrical nerve stimulator for joint recovery."
+  },
+  {
+    id: "ecg-smart-patch",
+    name: "Portable ECG Heart Monitor",
+    brand: "AliveCor Kardia",
+    price: "₹4,999",
+    tag: "Cardiac",
+    category: "devices",
+    description: "Pocket-sized medical-grade ECG pad for 30-second rhythm checks."
+  },
+  {
+    id: "glucose-test-strips-50",
+    name: "Accu-Chek Test Strips (50s)",
+    brand: "Roche",
+    price: "₹975",
+    tag: "Diabetes",
+    category: "devices",
+    description: "No-coding capillary blood glucose strips compatible with Accu-Chek Instant."
+  },
+  {
+    id: "n95-respirator-pack",
+    name: "N95 Respirator Masks (5s)",
+    brand: "3M Healthcare",
+    price: "₹325",
+    tag: "Protection",
+    category: "devices",
+    description: "5-layer NIOSH-grade particulate respirators for dust and airborne protection."
   },
 
   // ── Ayurveda ───────────────────────────────────────────────────────────────
@@ -461,6 +767,78 @@ export const medicines: Medicine[] = [
     category: "ayurveda",
     description: "Cold-pressed pure bitter gourd and neem juice for blood purification."
   },
+  {
+    id: "shilajit-resin",
+    name: "Himalayan Shilajit Resin 20g",
+    brand: "Kapiva",
+    price: "₹799",
+    tag: "Vitality",
+    category: "ayurveda",
+    description: "Lab-tested fulvic-acid rich mineral resin for stamina and recovery."
+  },
+  {
+    id: "liv52-tablets",
+    name: "Liv.52 DS Liver Care (60s)",
+    brand: "Himalaya Wellness",
+    price: "₹185",
+    tag: "Liver Care",
+    category: "ayurveda",
+    description: "Double-strength hepatoprotective herbal formula supporting liver function."
+  },
+  {
+    id: "karela-jamun-juice",
+    name: "Karela Jamun Juice 1L",
+    brand: "Kapiva",
+    price: "₹299",
+    tag: "Sugar Control",
+    category: "ayurveda",
+    description: "Fresh pressed bitter gourd and jamun seed juice for glycemic wellness."
+  },
+  {
+    id: "honitus-syrup",
+    name: "Honitus Herbal Cough Syrup 100ml",
+    brand: "Dabur",
+    price: "₹115",
+    tag: "Cough Relief",
+    category: "ayurveda",
+    description: "Honey, tulsi, mulethi, and banaphsha non-drowsy soothing cough syrup."
+  },
+  {
+    id: "pudin-hara-pearls",
+    name: "Pudin Hara Active Pearls (10s)",
+    brand: "Dabur",
+    price: "₹30",
+    tag: "Digestive",
+    category: "ayurveda",
+    description: "Peppermint and spearmint oil capsules for quick gas and acidity relief."
+  },
+  {
+    id: "shatavari-granules",
+    name: "Shatavari Kalpa Granules 200g",
+    brand: "Baidyanath",
+    price: "₹175",
+    tag: "Wellness",
+    category: "ayurveda",
+    description: "Traditional adaptogenic herbal tonic supporting vitality and hormonal balance."
+  },
+  {
+    id: "amla-juice-1l",
+    name: "Organic Amla Juice 1L",
+    brand: "Patanjali",
+    price: "₹145",
+    tag: "Immunity",
+    category: "ayurveda",
+    description: "Vitamin C rich cold-pressed Indian gooseberry juice for daily immunity."
+  },
+  {
+    id: "mahanarayan-oil",
+    name: "Mahanarayan Joint Oil 200ml",
+    brand: "Baidyanath",
+    price: "₹210",
+    tag: "Pain Relief",
+    category: "ayurveda",
+    description: "Classical 50-herb sesame massage oil for stiff joints and muscle soreness."
+  },
 
   // ── Baby Care ──────────────────────────────────────────────────────────────
   {
@@ -525,6 +903,78 @@ export const medicines: Medicine[] = [
     tag: "Fever Relief",
     category: "baby",
     description: "Strawberry-flavoured pediatric paracetamol suspension for pain and fever."
+  },
+  {
+    id: "baby-diapers-m",
+    name: "Ultra-Soft Baby Diapers M (42s)",
+    brand: "Pampers",
+    price: "₹549",
+    tag: "Essential",
+    category: "baby",
+    description: "12-hour absorption rash-shield pants with aloe vera lotion layer."
+  },
+  {
+    id: "infant-formula-1",
+    name: "Infant Formula Stage 1 (400g)",
+    brand: "Nestle Nan Pro",
+    price: "₹785",
+    tag: "Nutrition",
+    category: "baby",
+    description: "Whey-predominant infant nutrition with DHA, ARA, and iron for 0–6 months."
+  },
+  {
+    id: "baby-electrolyte-ors",
+    name: "Pediatric Electrolyte 200ml",
+    brand: "Pedialyte",
+    price: "₹45",
+    tag: "Hydration",
+    category: "baby",
+    description: "Ready-to-drink balanced zinc and electrolyte solution for kids."
+  },
+  {
+    id: "baby-cough-rub",
+    name: "Gentle Baby Vapor Rub 50g",
+    brand: "Vicks BabyRub",
+    price: "₹165",
+    tag: "Cold Relief",
+    category: "baby",
+    description: "Soothing aloe, rosemary, and lavender balm gentle enough for infants."
+  },
+  {
+    id: "baby-teething-gel",
+    name: "Soothing Baby Teething Gel 15g",
+    brand: "Dentinox",
+    price: "₹195",
+    tag: "Teething",
+    category: "baby",
+    description: "Sugar-free soothing gum gel to calm infant teething discomfort."
+  },
+  {
+    id: "baby-thermometer-flex",
+    name: "Flexible Tip Baby Thermometer",
+    brand: "Chicco",
+    price: "₹340",
+    tag: "Essential",
+    category: "baby",
+    description: "Soft-tip waterproof pediatric thermometer with 60-second memory."
+  },
+  {
+    id: "baby-wash-200ml",
+    name: "Gentle Baby Wash & Shampoo 200ml",
+    brand: "Cetaphil Baby",
+    price: "₹420",
+    tag: "Gentle Care",
+    category: "baby",
+    description: "Tear-free organic calendula cleanser for delicate newborn skin."
+  },
+  {
+    id: "baby-probiotic-drops",
+    name: "Pediatric Probiotic Drops 5ml",
+    brand: "BioGaia",
+    price: "₹620",
+    tag: "Digestive",
+    category: "baby",
+    description: "Clinically studied L. reuteri drops for infant colic and gut comfort."
   },
 
   // ── First Aid ──────────────────────────────────────────────────────────────
@@ -608,6 +1058,78 @@ export const medicines: Medicine[] = [
     tag: "Hydration",
     category: "first-aid",
     description: "WHO-recommended oral rehydration formulation for rapid electrolyte recovery."
+  },
+  {
+    id: "ice-cold-pack",
+    name: "Reusable Hot & Cold Gel Pack",
+    brand: "Flamingo",
+    price: "₹220",
+    tag: "Injury Care",
+    category: "first-aid",
+    description: "Flexible cryo/heat gel compress for swelling, bruises, and sprains."
+  },
+  {
+    id: "volini-pain-spray",
+    name: "Diclofenac Pain Spray 60g",
+    brand: "Volini (Sun Pharma)",
+    price: "₹195",
+    tag: "Pain Relief",
+    category: "first-aid",
+    description: "Fast-acting micro-mist topical spray for back, knee, and neck sprains."
+  },
+  {
+    id: "soframycin-cream",
+    name: "Soframycin Skin Cream 30g",
+    brand: "Sanofi",
+    price: "₹58",
+    tag: "Wound Care",
+    category: "first-aid",
+    description: "Framycetin antibacterial ointment for minor cuts, scrapes, and boils."
+  },
+  {
+    id: "cotton-roll-200g",
+    name: "Surgical Cotton Roll 200g",
+    brand: "Johnson & Johnson",
+    price: "₹95",
+    tag: "Wound Care",
+    category: "first-aid",
+    description: "100% pure bleached absorbent cotton wool for wound dressing."
+  },
+  {
+    id: "hydrogen-peroxide-100",
+    name: "Hydrogen Peroxide 3% (100ml)",
+    brand: "Merck",
+    price: "₹42",
+    tag: "Disinfectant",
+    category: "first-aid",
+    description: "Mild effervescent antiseptic cleanser to lift debris from minor wounds."
+  },
+  {
+    id: "hand-sanitizer-500",
+    name: "Clinical Hand Sanitizer 500ml",
+    brand: "Lifebuoy",
+    price: "₹190",
+    tag: "Hygiene",
+    category: "first-aid",
+    description: "70% ethyl alcohol instant antiseptic pump gel killing 99.9% germs."
+  },
+  {
+    id: "knee-cap-support",
+    name: "Compression Knee Support",
+    brand: "Tynor",
+    price: "₹260",
+    tag: "Support",
+    category: "first-aid",
+    description: "Four-way stretch anatomical knit brace for knee stability and relief."
+  },
+  {
+    id: "first-aid-kit-box",
+    name: "42-Piece Home First Aid Kit",
+    brand: "MedKit Pro",
+    price: "₹599",
+    tag: "Essential",
+    category: "first-aid",
+    description: "Complete portable trauma box with bandages, antiseptic, scissors, and gauze."
   }
 ];
 
@@ -1527,4 +2049,334 @@ export function analyzeSymptomInput(
     recommendedMedicines,
     analysis
   };
+}
+
+export type MedicineClinicalDetails = {
+  activeIngredient: string;
+  dosage: string;
+  administration: string;
+  uses: string;
+  sideEffects: string;
+  precautions: string;
+};
+
+const CLINICAL_DETAILS_BY_ID: Record<string, MedicineClinicalDetails> = {
+  "paracetamol-650": {
+    activeIngredient: "Paracetamol (Acetaminophen) 650mg",
+    dosage: "1 tablet every 6–8 hours as needed (max 4 tablets / 2,600mg in 24 hours).",
+    administration: "Swallow whole with water; can be taken with or after food.",
+    uses: "Reduces fever and relieves mild-to-moderate headache, body ache, and toothache.",
+    sideEffects: "Generally well tolerated; rare skin rash or mild nausea.",
+    precautions: "Avoid combining with other paracetamol medicines (e.g. Dolo 650) or alcohol; use caution in liver disease."
+  },
+  "dolo-650": {
+    activeIngredient: "Paracetamol IP 650mg",
+    dosage: "1 tablet every 6–8 hours for fever or pain (do not exceed 4 tablets in 24 hours).",
+    administration: "Take orally with a glass of water, preferably after light meals.",
+    uses: "Fast relief from high fever, viral body ache, migraine, and post-vaccination fever.",
+    sideEffects: "Rare nausea, gastric discomfort, or allergic skin reaction.",
+    precautions: "Do not double-dose with other paracetamol/acetaminophen products; consult doctor if fever lasts > 3 days."
+  },
+  "ibuprofen-400": {
+    activeIngredient: "Ibuprofen 400mg (NSAID)",
+    dosage: "1 tablet every 8 hours as needed (max 1,200mg/day without medical supervision).",
+    administration: "Always take immediately after food or milk to protect the stomach lining.",
+    uses: "Relieves inflammatory pain, joint/muscle aches, dental pain, headache, and menstrual cramps.",
+    sideEffects: "Heartburn, nausea, stomach irritation, or mild dizziness.",
+    precautions: "Avoid in stomach ulcers, kidney disease, aspirin-sensitive asthma, or third trimester pregnancy."
+  },
+  "diclofenac-50": {
+    activeIngredient: "Diclofenac Sodium 50mg (NSAID)",
+    dosage: "1 tablet twice or three times daily after meals as directed.",
+    administration: "Swallow whole with water right after food; do not crush or chew.",
+    uses: "Treats acute joint pain, arthritis inflammation, sprains, and post-operative pain.",
+    sideEffects: "Acidity, epigastric pain, nausea, or fluid retention.",
+    precautions: "Avoid if you have gastric ulcers, severe cardiac/renal disease, or NSAID allergies."
+  },
+  "aspirin-500": {
+    activeIngredient: "Acetylsalicylic Acid (Aspirin) 500mg",
+    dosage: "1 tablet every 6 hours after food for pain/fever (follow doctor dose for cardiac use).",
+    administration: "Take after food with plenty of water; avoid on an empty stomach.",
+    uses: "Relieves headache, fever, and inflammation; antiplatelet support under medical guidance.",
+    sideEffects: "Gastric irritation, heartburn, or increased bleeding tendency.",
+    precautions: "Do not give to children/teens with viral fever; avoid with blood thinners (warfarin), dengue suspicion, or ulcers."
+  },
+  "cetirizine-10": {
+    activeIngredient: "Cetirizine Hydrochloride 10mg",
+    dosage: "1 tablet once daily (10mg/day).",
+    administration: "Take with water in the evening or at bedtime, with or without food.",
+    uses: "Relieves sneezing, runny nose, watery eyes, hives, and allergic skin itching.",
+    sideEffects: "Mild drowsiness, dry mouth, or slight fatigue.",
+    precautions: "Avoid driving or alcohol if it causes drowsiness; adjust dose in severe kidney impairment."
+  },
+  "levocetirizine-5": {
+    activeIngredient: "Levocetirizine Dihydrochloride 5mg",
+    dosage: "1 tablet once daily in the evening.",
+    administration: "Swallow whole with water, with or without meals.",
+    uses: "2nd-generation non-sedating relief for seasonal allergic rhinitis, dust allergy, and urticaria.",
+    sideEffects: "Minimal drowsiness, dry mouth, or mild headache.",
+    precautions: "Avoid alcohol; consult a doctor in severe renal impairment or pregnancy."
+  },
+  "montelukast-10": {
+    activeIngredient: "Montelukast Sodium 10mg",
+    dosage: "1 tablet once daily in the evening.",
+    administration: "Take at the same time each evening, with or without food.",
+    uses: "Prevents asthma wheezing, exercise-induced bronchospasm, and persistent allergic rhinitis.",
+    sideEffects: "Mild headache, abdominal discomfort, or vivid dreams.",
+    precautions: "Not for acute asthma attacks (keep rescue inhaler handy); report mood/sleep changes to a doctor."
+  },
+  "fexofenadine-120": {
+    activeIngredient: "Fexofenadine Hydrochloride 120mg",
+    dosage: "1 tablet once daily.",
+    administration: "Take with plain water before a meal; avoid fruit juices (orange/apple/grapefruit) as they lower absorption.",
+    uses: "Non-drowsy daytime relief for sneezing, nasal congestion, itchy eyes, and skin allergies.",
+    sideEffects: "Occasional mild headache or dry throat.",
+    precautions: "Leave a 2-hour gap from aluminum/magnesium antacids."
+  },
+  "amoxicillin-500": {
+    activeIngredient: "Amoxicillin Trihydrate 500mg (Penicillin Antibiotic)",
+    dosage: "1 capsule every 8 hours for 5–7 days, or as prescribed (Rx).",
+    administration: "Swallow whole with water at evenly spaced intervals; may be taken with food.",
+    uses: "Treats bacterial throat, ear, sinus, chest, dental, and urinary infections.",
+    sideEffects: "Nausea, loose stools, or mild abdominal discomfort.",
+    precautions: "Prescription required. Strictly avoid if allergic to penicillin/beta-lactams; complete the full prescribed course."
+  },
+  "azithromycin-500": {
+    activeIngredient: "Azithromycin Dihydrate 500mg (Macrolide Antibiotic)",
+    dosage: "1 tablet once daily for 3–5 days, strictly as prescribed (Rx).",
+    administration: "Take at the same time each day with water, with or without food.",
+    uses: "Treats bacterial pharyngitis, tonsillitis, bronchitis, sinusitis, and typhoid fever.",
+    sideEffects: "Stomach cramps, nausea, or diarrhea.",
+    precautions: "Prescription required. Inform your doctor of heart rhythm history (QT prolongation) or liver disease."
+  },
+  "cefixime-200": {
+    activeIngredient: "Cefixime 200mg (3rd-Gen Cephalosporin)",
+    dosage: "1 tablet every 12 hours for 5–7 days as prescribed (Rx).",
+    administration: "Take with or right after meals to reduce gastric upset.",
+    uses: "Treats respiratory tract infections, ear infections, UTIs, and typhoid fever.",
+    sideEffects: "Mild diarrhea, gas, or indigestion.",
+    precautions: "Prescription required. Use caution if allergic to cephalosporins or penicillins; finish the full course."
+  },
+  "ciprofloxacin-500": {
+    activeIngredient: "Ciprofloxacin 500mg (Fluoroquinolone)",
+    dosage: "1 tablet every 12 hours as prescribed (Rx).",
+    administration: "Take with plenty of water; avoid dairy, calcium, iron, or antacids within 2 hours of dosing.",
+    uses: "Treats urinary tract infections, bacterial gastroenteritis, and typhoid.",
+    sideEffects: "Nausea, dizziness, mild sun sensitivity.",
+    precautions: "Prescription required. Stop and consult a doctor if tendon pain occurs; avoid during pregnancy unless directed."
+  },
+  "pantoprazole-40": {
+    activeIngredient: "Pantoprazole Sodium 40mg (Proton Pump Inhibitor)",
+    dosage: "1 tablet once daily (or twice daily if advised for severe GERD).",
+    administration: "Swallow whole 30–45 minutes before breakfast on an empty stomach; do not crush.",
+    uses: "Reduces stomach acid for GERD, heartburn, acid reflux, and gastric/peptic ulcers.",
+    sideEffects: "Mild headache, bloating, or loose stools.",
+    precautions: "Long-term use (> 3 months) may lower magnesium or Vitamin B12 levels; monitor with your physician."
+  },
+  "omeprazole-20": {
+    activeIngredient: "Omeprazole 20mg (Proton Pump Inhibitor)",
+    dosage: "1 capsule once daily for 7–14 days or as directed.",
+    administration: "Take 30 minutes before the first meal of the day with water.",
+    uses: "Relieves frequent heartburn, acidity, acid regurgitation, and gastritis.",
+    sideEffects: "Mild headache, flatulence, or mild nausea.",
+    precautions: "Avoid taking together with clopidogrel without doctor approval; seek care for unexplained weight loss or trouble swallowing."
+  },
+  "ondansetron-4": {
+    activeIngredient: "Ondansetron 4mg (5-HT3 Antagonist)",
+    dosage: "1 tablet every 8 hours as needed for nausea/vomiting.",
+    administration: "Take 30 minutes before meals or at onset of nausea with water.",
+    uses: "Stops acute nausea and vomiting from gastroenteritis, food poisoning, or medication side effects.",
+    sideEffects: "Constipation, mild headache, or flushing.",
+    precautions: "Use caution in severe liver impairment or congenital QT prolongation."
+  },
+  "domperidone-10": {
+    activeIngredient: "Domperidone 10mg (Prokinetic)",
+    dosage: "1 tablet up to 3 times daily before meals (max 30mg/day).",
+    administration: "Take 15–30 minutes before meals for best absorption.",
+    uses: "Relieves nausea, bloating, upper abdominal fullness, and sluggish gastric emptying.",
+    sideEffects: "Dry mouth or mild abdominal cramps.",
+    precautions: "Use shortest effective duration; avoid in cardiac arrhythmia or severe liver disease."
+  },
+  "loperamide-2": {
+    activeIngredient: "Loperamide Hydrochloride 2mg",
+    dosage: "2 capsules initially, then 1 capsule after each loose stool (max 8 capsules / 16mg in 24 hours).",
+    administration: "Swallow with water and pair with ORS hydration.",
+    uses: "Slows hyperactive bowel movement to control acute non-infectious diarrhea.",
+    sideEffects: "Constipation, mild dizziness, or abdominal bloating.",
+    precautions: "Do NOT use if diarrhea is accompanied by high fever or blood in stool; seek medical care if lasting > 48 hours."
+  },
+  "metformin-500": {
+    activeIngredient: "Metformin Hydrochloride 500mg",
+    dosage: "1 tablet once or twice daily as prescribed by your physician.",
+    administration: "Take with or immediately after meals to minimize stomach upset.",
+    uses: "First-line oral medication to lower blood glucose in Type 2 Diabetes.",
+    sideEffects: "Mild metallic taste, nausea, or loose stools when starting therapy.",
+    precautions: "Monitor kidney function and Vitamin B12 periodically; avoid excessive alcohol; hold temporarily before contrast scans if advised."
+  },
+  "glimepiride-2": {
+    activeIngredient: "Glimepiride 2mg (Sulfonylurea)",
+    dosage: "1 tablet once daily as prescribed.",
+    administration: "Take immediately before or with breakfast (the first main meal of the day).",
+    uses: "Stimulates insulin release to control blood sugar in Type 2 Diabetes.",
+    sideEffects: "Low blood sugar (hypoglycemia) if meals are skipped, mild dizziness, or weight gain.",
+    precautions: "Do not skip meals after taking; recognize hypoglycemia signs (sweating, shakiness) and carry fast-acting sugar."
+  },
+  "amlodipine-5": {
+    activeIngredient: "Amlodipine Besylate 5mg (Calcium Channel Blocker)",
+    dosage: "1 tablet once daily (5mg; max 10mg/day per doctor).",
+    administration: "Take at the same time every day, with or without food.",
+    uses: "Lowers high blood pressure (hypertension) and prevents chest angina.",
+    sideEffects: "Mild ankle swelling, flushing, or slight tiredness.",
+    precautions: "Do not stop abruptly without medical advice; rise slowly from sitting to avoid dizziness."
+  },
+  "telmisartan-40": {
+    activeIngredient: "Telmisartan 40mg (ARB)",
+    dosage: "1 tablet once daily at the same time.",
+    administration: "Swallow with water, with or without meals.",
+    uses: "24-hour blood pressure control and cardiovascular risk reduction.",
+    sideEffects: "Mild dizziness or back pain.",
+    precautions: "Contraindicated in pregnancy; monitor serum potassium and kidney function periodically."
+  },
+  "losartan-50": {
+    activeIngredient: "Losartan Potassium 50mg (ARB)",
+    dosage: "1 tablet once daily (or divided twice daily as directed).",
+    administration: "Take daily with water, with or without food.",
+    uses: "Treats hypertension and protects diabetic kidneys.",
+    sideEffects: "Occasional dizziness, fatigue, or nasal congestion.",
+    precautions: "Avoid during pregnancy; avoid potassium supplements or salt substitutes unless approved by your doctor."
+  },
+  "atorvastatin-10": {
+    activeIngredient: "Atorvastatin 10mg (Statin)",
+    dosage: "1 tablet once daily.",
+    administration: "Take at any consistent time of day (commonly evening), with or without food.",
+    uses: "Lowers LDL ('bad') cholesterol and triglycerides to protect heart and arteries.",
+    sideEffects: "Mild muscle ache, joint discomfort, or mild indigestion.",
+    precautions: "Avoid grapefruit juice in large amounts; report unexplained muscle pain or dark urine; avoid in pregnancy."
+  },
+  "rosuvastatin-10": {
+    activeIngredient: "Rosuvastatin Calcium 10mg (Statin)",
+    dosage: "1 tablet once daily.",
+    administration: "Take with water at the same time every day, with or without food.",
+    uses: "High-potency lipid lowering for elevated cholesterol and cardiovascular prevention.",
+    sideEffects: "Mild headache, muscle soreness, or nausea.",
+    precautions: "Avoid aluminum/magnesium antacids within 2 hours; monitor liver enzymes if advised; avoid in pregnancy."
+  },
+  "levothyroxine-50": {
+    activeIngredient: "Levothyroxine Sodium 50mcg",
+    dosage: "1 tablet once daily as prescribed based on TSH levels.",
+    administration: "Take strictly on an empty stomach with plain water 30–60 minutes before breakfast.",
+    uses: "Replaces deficient thyroid hormone in hypothyroidism to restore energy and metabolism.",
+    sideEffects: "Palpitations, restlessness, or heat intolerance only if dose is too high.",
+    precautions: "Keep a 4-hour gap from calcium, iron supplements, or antacids for full absorption."
+  },
+  "vitamin-c-1000": {
+    activeIngredient: "Ascorbic Acid 1000mg + Zinc",
+    dosage: "1 tablet once daily.",
+    administration: "Dissolve effervescent tablet in a glass of water (or swallow with water after a meal).",
+    uses: "Supports immune defense, antioxidant protection, tissue healing, and iron absorption.",
+    sideEffects: "Mild stomach acidity or loose stools at very high doses.",
+    precautions: "Do not exceed recommended daily dose if prone to oxalate kidney stones."
+  },
+  "vitamin-d3-60k": {
+    activeIngredient: "Cholecalciferol (Vitamin D3) 60,000 IU",
+    dosage: "1 softgel capsule ONCE WEEKLY for 6–8 weeks, then monthly maintenance as advised.",
+    administration: "Take immediately after your largest meal containing healthy fats for best absorption.",
+    uses: "Corrects Vitamin D deficiency, strengthens bones/teeth, and supports muscle & immune health.",
+    sideEffects: "Rare constipation or nausea if over-supplemented.",
+    precautions: "Do not take daily—this is a high-dose weekly capsule; avoid in hypercalcemia."
+  },
+  "zinc-bcomplex": {
+    activeIngredient: "Vitamin B-Complex + Vitamin C + Zinc Sulphate",
+    dosage: "1 capsule once daily.",
+    administration: "Take after breakfast or lunch with water.",
+    uses: "Boosts energy metabolism, relieves fatigue, and accelerates mouth ulcer & tissue healing.",
+    sideEffects: "Harmless bright yellow urine (from Vitamin B2/riboflavin); mild nausea if taken on an empty stomach.",
+    precautions: "Avoid taking simultaneously with high-dose antibiotics (separate by 2 hours)."
+  },
+  "calcium-d3": {
+    activeIngredient: "Elemental Calcium 500mg + Vitamin D3 250 IU",
+    dosage: "1 tablet once or twice daily.",
+    administration: "Take immediately after meals with water for optimal absorption.",
+    uses: "Supports bone mineral density, osteoporosis prevention, and pregnancy/senior bone health.",
+    sideEffects: "Mild constipation or bloating.",
+    precautions: "Separate by at least 2–4 hours from thyroid medication (levothyroxine) or iron tablets."
+  },
+  "ferrous-folic": {
+    activeIngredient: "Ferrous Fumarate (Iron) + Folic Acid + Vitamin B12",
+    dosage: "1 capsule once daily (or twice daily in moderate anemia per doctor).",
+    administration: "Best absorbed on an empty stomach or with Vitamin C/citrus; take after food if stomach upset occurs.",
+    uses: "Treats iron-deficiency anemia, fatigue, and low hemoglobin.",
+    sideEffects: "Harmless dark/black stools, mild constipation, or metallic taste.",
+    precautions: "Avoid tea, coffee, milk, or calcium within 2 hours of dosing; keep out of reach of children."
+  }
+};
+
+export function getMedicineClinicalDetails(medicine: {
+  id: string;
+  name: string;
+  category: string;
+  tag: string;
+  description: string;
+}): MedicineClinicalDetails {
+  const exact = CLINICAL_DETAILS_BY_ID[medicine.id];
+  if (exact) {
+    return exact;
+  }
+
+  switch (medicine.category) {
+    case "injections":
+      return {
+        activeIngredient: `${medicine.name} (Parenteral Formulation)`,
+        dosage: "Dose and route (IV/IM/SC) determined strictly by a licensed physician.",
+        administration: "To be administered only by a trained nurse or medical practitioner under sterile conditions.",
+        uses: medicine.description,
+        sideEffects: "Mild injection-site tenderness, redness, or transient dizziness.",
+        precautions: "Check expiration and vial clarity prior to administration; disclose drug allergies before injection."
+      };
+    case "devices":
+      return {
+        activeIngredient: `Medical Device — ${medicine.name}`,
+        dosage: "Use per clinical measurement schedule or symptomatic need.",
+        administration: "Follow manufacturer calibration and surface cleaning instructions before each reading.",
+        uses: medicine.description,
+        sideEffects: "Non-invasive medical device; no systemic side effects.",
+        precautions: "Do not immerse electronic parts in water; verify abnormal readings with a clinician."
+      };
+    case "ayurveda":
+      return {
+        activeIngredient: `Standardized Herbal Extract — ${medicine.name}`,
+        dosage: "Follow label serving size (typically 1–2 doses daily).",
+        administration: "Take with lukewarm water or as directed on the product label.",
+        uses: medicine.description,
+        sideEffects: "Generally gentle; discontinue if any gastrointestinal sensitivity occurs.",
+        precautions: "Consult your doctor before combining herbal supplements with diabetes, BP, or thyroid prescriptions."
+      };
+    case "baby":
+      return {
+        activeIngredient: `Pediatric Care — ${medicine.name}`,
+        dosage: "Use age- and weight-appropriate pediatric dosing or label directions.",
+        administration: "Measure liquid doses carefully with the supplied calibrated dropper/syringe.",
+        uses: medicine.description,
+        sideEffects: "Gentle pediatric formulation; monitor for any skin sensitivity or loose stools.",
+        precautions: "Consult a pediatrician before use in infants under 3 months or if fever persists > 24 hours."
+      };
+    case "first-aid":
+      return {
+        activeIngredient: `Topical / First-Aid Care — ${medicine.name}`,
+        dosage: "Apply to affected clean area 1–3 times daily as needed.",
+        administration: "Clean the wound or skin area gently before application; for external use only.",
+        uses: medicine.description,
+        sideEffects: "Temporary mild stinging or local skin redness.",
+        precautions: "Avoid contact with eyes, mouth, and deep puncture wounds; seek medical care for severe injuries."
+      };
+    default:
+      return {
+        activeIngredient: medicine.name,
+        dosage: "1 tablet/capsule as directed on the pack or by a physician.",
+        administration: "Swallow whole with water; follow food timing guidance on label.",
+        uses: medicine.description,
+        sideEffects: "Mild gastrointestinal upset or drowsiness in sensitive individuals.",
+        precautions: "Check known allergies and consult a pharmacist before combining with existing medicines."
+      };
+  }
 }

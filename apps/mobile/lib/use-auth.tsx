@@ -9,7 +9,7 @@ import {
   setAuthToken,
   getErrorMessage
 } from "@medicare/api-client";
-import type { ProfileAddress } from "@medicare/api-client";
+import type { ProfileAddress, ProfileSettings } from "@medicare/api-client";
 
 type UserProfile = {
   name: string;
@@ -17,9 +17,11 @@ type UserProfile = {
   phone?: string;
   role?: string;
   DOB?: string;
+  bloodGroup?: string;
   allergies?: string[];
   conditions?: string[];
   medications?: string[];
+  settings?: ProfileSettings;
 };
 
 type AuthContextType = {
@@ -30,6 +32,7 @@ type AuthContextType = {
   isOffline: boolean;
   cachedAddresses: ProfileAddress[];
   login: (email: string, password: string) => Promise<void>;
+  loginWithSavedToken: (savedToken: string) => Promise<void>;
   signUp: (payload: { name: string; email: string; phone: string; password: string; role?: string }) => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (email: string, otp: string, pass: string) => Promise<void>;
@@ -47,6 +50,7 @@ const AuthContext = createContext<AuthContextType>({
   isOffline: false,
   cachedAddresses: [],
   login: async () => {},
+  loginWithSavedToken: async () => {},
   signUp: async () => {},
   forgotPassword: async () => {},
   resetPassword: async () => {},
@@ -162,6 +166,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       const msg = getErrorMessage(err, "Sign in failed");
+      setError(msg);
+      throw new Error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loginWithSavedToken = async (savedToken: string) => {
+    setLoading(true);
+    setError(null);
+    setIsOffline(false);
+    try {
+      setAuthToken(savedToken);
+      const freshUser = await fetchCurrentUser();
+      setTokenState(savedToken);
+      setUserState(freshUser);
+      await AsyncStorage.setItem(TOKEN_KEY, savedToken).catch(() => null);
+      await AsyncStorage.setItem(USER_KEY, JSON.stringify(freshUser)).catch(() => null);
+    } catch (err) {
+      setAuthToken(null);
+      setTokenState(null);
+      setUserState(null);
+      const msg = getErrorMessage(err, "Biometric session expired. Please sign in with your password once.");
       setError(msg);
       throw new Error(msg);
     } finally {
@@ -295,6 +322,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isOffline,
         cachedAddresses,
         login,
+        loginWithSavedToken,
         signUp,
         forgotPassword,
         resetPassword,

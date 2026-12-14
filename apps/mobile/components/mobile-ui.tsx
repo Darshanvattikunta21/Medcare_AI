@@ -3,6 +3,7 @@ import {
   aiResult,
   bottomNavRoutes,
   categories,
+  getMedicineClinicalDetails,
   medicines,
   notifications,
   orders,
@@ -10,7 +11,11 @@ import {
   symptomDurations,
   userProfile
 } from "@medicare/core";
-import type { AppSnapshot, SymptomSafetyCheck } from "@medicare/api-client";
+import {
+  updateProfile,
+  type AppSnapshot,
+  type SymptomSafetyCheck
+} from "@medicare/api-client";
 import {
   StyleSheet,
   Pressable,
@@ -22,6 +27,8 @@ import {
   Platform,
   Animated,
   Easing,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 import React, { useState, memo, useCallback, useEffect, useRef } from "react";
 import * as Haptics from "expo-haptics";
@@ -167,12 +174,13 @@ export function AnimPressable({
   children,
   onPress,
   style,
+  containerStyle,
   scaleTo = 0.94,
   disabled,
   onPressIn: externalIn,
   onPressOut: externalOut,
   ...rest
-}: React.ComponentProps<typeof Pressable> & { scaleTo?: number }) {
+}: React.ComponentProps<typeof Pressable> & { scaleTo?: number; containerStyle?: any }) {
   const [scale] = useState(() => new Animated.Value(1));
   const springIn = useCallback(() => {
     Animated.spring(scale, { toValue: scaleTo, useNativeDriver: true, damping: 15, stiffness: 400 } as any).start();
@@ -182,7 +190,7 @@ export function AnimPressable({
   }, []);
 
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
+    <Animated.View style={[containerStyle, { transform: [{ scale }] }]}>
       <Pressable
         onPressIn={(e) => { springIn(); externalIn?.(e); }}
         onPressOut={(e) => { springOut(); externalOut?.(e); }}
@@ -394,6 +402,14 @@ export function AnalyzingIndicator() {
   );
 }
 
+const PHARMA_NAV_ROUTES = [
+  { path: "/", label: "Store Hub", icon: "🏪" },
+  { path: "/admin", label: "Inventory", icon: "📦" },
+  { path: "/prescriptions/vault-review", label: "Rx Review", icon: "📋" },
+  { path: "/orders", label: "Orders", icon: "🧾" },
+  { path: "/profile", label: "Profile", icon: "🏥" }
+];
+
 // ─── MobileScreen ─────────────────────────────────────────────────────────────
 export function MobileScreen({
   title,
@@ -406,9 +422,12 @@ export function MobileScreen({
   activePath: string;
   children: React.ReactNode;
 }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { itemCount } = useCart();
-  const profileName = user?.name || "Ravi Kumar";
+  const router = useRouter();
+  const isPharma = user?.role === "pharmacist" || user?.role === "admin";
+  const navRoutes = isPharma ? PHARMA_NAV_ROUTES : bottomNavRoutes;
+  const profileName = user?.name || "Darshan";
   const initials = profileName
     .split(" ")
     .map((n) => n[0])
@@ -418,31 +437,85 @@ export function MobileScreen({
 
   return (
     <View style={styles.screenContainer}>
-      <View style={styles.headerOuter}>
-        <View style={styles.headerGlowBall} />
+      <View style={[styles.headerOuter, isPharma && { backgroundColor: "#064e3b" }]}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.headerGlowBall,
+            isPharma && { backgroundColor: "rgba(167,243,208,0.08)" }
+          ]}
+        />
         <View style={styles.headerContent}>
           <View style={styles.headerTopRow}>
-            <View style={styles.appNameBadge}>
-              <Text style={styles.headerAppName}>✚ MediCare AI</Text>
+            <View style={[styles.appNameBadge, isPharma && { backgroundColor: "rgba(16,185,129,0.22)", borderColor: "rgba(167,243,208,0.45)" }]}>
+              <Text style={[styles.headerAppName, isPharma && { color: "#a7f3d0" }]}>
+                {isPharma ? "🏥 Pharma Partner" : "✚ MediCare AI"}
+              </Text>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Link asChild href="/cart">
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              {isPharma ? (
+                <Link asChild href="/admin">
+                  <AnimPressable
+                    scaleTo={0.88}
+                    onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                    style={styles.headerCartButton}
+                    accessibilityLabel="Stock Manager"
+                  >
+                    <Text style={styles.headerCartIcon}>📦</Text>
+                  </AnimPressable>
+                </Link>
+              ) : (
+                <Link asChild href="/cart">
+                  <AnimPressable
+                    scaleTo={0.88}
+                    onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                    style={styles.headerCartButton}
+                    accessibilityLabel="Shopping Cart"
+                  >
+                    <Text style={styles.headerCartIcon}>🛒</Text>
+                    {itemCount > 0 && (
+                      <View style={styles.headerCartBadge}>
+                        <Text style={styles.headerCartBadgeText}>{itemCount}</Text>
+                      </View>
+                    )}
+                  </AnimPressable>
+                </Link>
+              )}
+              <Link asChild href="/dashboard/notifications">
                 <AnimPressable
                   scaleTo={0.88}
                   onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
                   style={styles.headerCartButton}
+                  accessibilityLabel="Notifications"
                 >
-                  <Text style={styles.headerCartIcon}>🛒</Text>
-                  {itemCount > 0 && (
-                    <View style={styles.headerCartBadge}>
-                      <Text style={styles.headerCartBadgeText}>{itemCount}</Text>
-                    </View>
-                  )}
+                  <Text style={styles.headerCartIcon}>🔔</Text>
                 </AnimPressable>
               </Link>
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>{initials}</Text>
-              </View>
+              <Link asChild href="/profile">
+                <AnimPressable
+                  scaleTo={0.9}
+                  onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                  style={StyleSheet.flatten([
+                    styles.avatarCircle,
+                    isPharma && { borderColor: "#a7f3d0", backgroundColor: "rgba(16,185,129,0.3)" }
+                  ])}
+                  accessibilityLabel="Profile"
+                >
+                  <Text style={styles.avatarText}>{initials}</Text>
+                </AnimPressable>
+              </Link>
+              <AnimPressable
+                scaleTo={0.88}
+                onPress={async () => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  await logout();
+                  router.replace("/login");
+                }}
+                style={styles.headerLogoutButton}
+                accessibilityLabel="Log Out"
+              >
+                <Text style={styles.headerLogoutIcon}>🚪</Text>
+              </AnimPressable>
             </View>
           </View>
           <Text style={styles.headerTitle}>{title}</Text>
@@ -455,21 +528,23 @@ export function MobileScreen({
         <View style={{ height: 80 }} />
       </ScrollView>
 
-      {/* Centered Floating Scan Action Button (PhonePe Style) */}
-      <View style={styles.floatingScanWrapper} pointerEvents="box-none">
-        <Link asChild href="/prescriptions-upload">
-          <AnimPressable
-            scaleTo={0.9}
-            onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
-            style={styles.floatingScanBtn}
-          >
-            <Text style={styles.floatingScanIcon}>📷</Text>
-          </AnimPressable>
-        </Link>
-      </View>
+      {/* Centered Floating Scan Action Button (Customer only) */}
+      {!isPharma && (
+        <View style={styles.floatingScanWrapper} pointerEvents="box-none">
+          <Link asChild href="/prescriptions-upload">
+            <AnimPressable
+              scaleTo={0.9}
+              onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
+              style={styles.floatingScanBtn}
+            >
+              <Text style={styles.floatingScanIcon}>📷</Text>
+            </AnimPressable>
+          </Link>
+        </View>
+      )}
 
       <View style={styles.navBar}>
-        {bottomNavRoutes.map((route) => {
+        {navRoutes.map((route) => {
           const active = route.path === activePath;
           const mobilePath =
             route.path === "/"
@@ -530,14 +605,39 @@ export function Hero({ title, description, cta }: { title: string; description: 
 }
 
 // ─── SectionTitle ─────────────────────────────────────────────────────────────
-export function SectionTitle({ title, action }: { title: string; action?: string }) {
+export function SectionTitle({
+  title,
+  action,
+  onActionPress
+}: {
+  title: string;
+  action?: string;
+  onActionPress?: () => void;
+}) {
   return (
     <View style={styles.sectionTitleRow}>
       <Text style={styles.sectionTitleText}>{title.toUpperCase()}</Text>
-      {action ? <Text style={styles.sectionTitleAction}>{action} →</Text> : null}
+      {action ? (
+        onActionPress ? (
+          <Pressable onPress={onActionPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={styles.sectionTitleAction}>{action} →</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.sectionTitleAction}>{action} →</Text>
+        )
+      ) : null}
     </View>
   );
 }
+
+const CATEGORY_ICONS: Record<string, string> = {
+  tablets: "💊",
+  injections: "💉",
+  devices: "🩺",
+  ayurveda: "🌿",
+  baby: "🍼",
+  "first-aid": "🩹"
+};
 
 // ─── CategoryCards ────────────────────────────────────────────────────────────
 export const CategoryCards = memo(function CategoryCards({
@@ -552,21 +652,24 @@ export const CategoryCards = memo(function CategoryCards({
       {categories.map((category, idx) => {
         const isSelected = category.id === selectedId;
         const col = categoryColors[idx % categoryColors.length];
+        const count = medicines.filter((m) => m.category === category.id).length;
         return (
-          <FadeInView key={category.id} initY={10} initScale={0.9} delay={idx * 45}>
+          <FadeInView key={category.id} initY={10} initScale={0.9} delay={idx * 45} style={styles.categoryCardSlot}>
             <AnimPressable
               scaleTo={0.93}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                onSelect && onSelect(isSelected ? null : category.id);
+                onSelect?.(isSelected ? null : category.id);
               }}
               style={[styles.categoryCard, isSelected && styles.categoryCardActive]}
             >
               <View style={[styles.categoryIconWrapper, { backgroundColor: col.bg, borderColor: col.border }]}>
                 <Text style={styles.categoryIconText}>{category.icon}</Text>
               </View>
-              <Text style={[styles.categoryName, isSelected && { color: C.cyanDark }]}>{category.name}</Text>
-              <Text style={styles.categoryCount}>{category.count}</Text>
+              <Text style={[styles.categoryName, isSelected && { color: C.cyanDark }]} numberOfLines={1}>
+                {category.name}
+              </Text>
+              <Text style={styles.categoryCount}>{count} items</Text>
             </AnimPressable>
           </FadeInView>
         );
@@ -624,6 +727,7 @@ function MediDetailModal({
   onAddToCart: () => void;
 }) {
   const ts = getTagStyle(medicine.tag);
+  const details = getMedicineClinicalDetails(medicine);
   return (
     <View style={styles.modalOverlay}>
       <FadeInView initY={40} style={styles.modalContent}>
@@ -631,7 +735,7 @@ function MediDetailModal({
         <View style={styles.modalHeader}>
           <View style={{ flex: 1 }}>
             <Text style={styles.modalTitle}>{medicine.name}</Text>
-            <Text style={styles.modalBrand}>{medicine.brand}</Text>
+            <Text style={styles.modalBrand}>{medicine.brand} · {medicine.category.replace("-", " ").toUpperCase()}</Text>
           </View>
           <AnimPressable
             scaleTo={0.88}
@@ -649,11 +753,12 @@ function MediDetailModal({
         </View>
         <ScrollView contentContainerStyle={styles.modalScroll}>
           {[
-            { label: "Description", value: medicine.description },
-            { label: "Active Ingredients", value: "Contains standardized micro-active core elements." },
-            { label: "Recommended Dosage", value: "Take 1 tablet every 8 hours or as advised by a qualified physician." },
-            { label: "Potential Side Effects", value: "Mild headache, temporary nausea, or light drowsiness." },
-            { label: "Contraindications", value: "Avoid if you have previous history of severe hepatic/renal impairment." },
+            { label: "Active Ingredient / Composition", value: details.activeIngredient },
+            { label: "Recommended Dose", value: details.dosage },
+            { label: "How & When to Take", value: details.administration },
+            { label: "Primary Uses", value: details.uses },
+            { label: "Possible Side Effects", value: details.sideEffects },
+            { label: "Precautions & Contraindications", value: details.precautions },
           ].map((section) => (
             <View key={section.label} style={styles.modalSection}>
               <Text style={styles.modalLabel}>{section.label}</Text>
@@ -720,7 +825,7 @@ export const MedicineCards = memo(function MedicineCards({
             >
               <View style={[styles.medicineAccentStrip, { backgroundColor: tagStyle.border }]} />
               <View style={styles.medicineIconWrapper}>
-                <Text style={styles.medicineIcon}>💊</Text>
+                <Text style={styles.medicineIcon}>{CATEGORY_ICONS[medicine.category] ?? "💊"}</Text>
               </View>
               <View style={styles.medicineInfo}>
                 <Text style={styles.medicineName}>{medicine.name}</Text>
@@ -830,13 +935,15 @@ export function SymptomInputBlock({
 }: {
   onAnalyze: (payload: { symptoms: string[]; duration: string; severity: number; notes: string }) => void;
 }) {
-  const [notes, setNotes] = useState("Fever for 2 days, body pain, headache...");
+  const [notes, setNotes] = useState("");
   const [duration, setDuration] = useState("2-3 days");
-  const [severity, setSeverity] = useState(7);
-  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>(["Fever", "Headache", "Body Pain"]);
+  const [severity, setSeverity] = useState(5);
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [inputError, setInputError] = useState<string | null>(null);
 
   function toggleSymptom(symptom: string) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setInputError(null);
     setSelectedSymptoms((cur) =>
       cur.includes(symptom) ? cur.filter((s) => s !== symptom) : [...cur, symptom]
     );
@@ -870,8 +977,11 @@ export function SymptomInputBlock({
           multiline
           numberOfLines={5}
           value={notes}
-          onChangeText={setNotes}
-          placeholder="Fever for 2 days, body pain, headache..."
+          onChangeText={(txt) => {
+            setNotes(txt);
+            if (inputError) setInputError(null);
+          }}
+          placeholder="e.g. Fever for 2 days, body pain, headache..."
           placeholderTextColor={C.slate400}
           style={styles.symptomNotesInput}
         />
@@ -899,7 +1009,21 @@ export function SymptomInputBlock({
 
       {/* Severity bar */}
       <View>
-        <Text style={styles.labelText}>Severity: {severity}/10</Text>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <Text style={styles.labelText}>Severity: {severity}/10</Text>
+          {(selectedSymptoms.length > 0 || notes.trim().length > 0) && (
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setSelectedSymptoms([]);
+                setNotes("");
+                setInputError(null);
+              }}
+            >
+              <Text style={{ color: C.cyanDark, fontSize: 12, fontWeight: "700" }}>Clear all</Text>
+            </Pressable>
+          )}
+        </View>
         <View style={styles.severityBar}>
           {Array.from({ length: 10 }).map((_, i) => (
             <Pressable
@@ -918,9 +1042,18 @@ export function SymptomInputBlock({
         </View>
       </View>
 
+      {inputError ? (
+        <Text style={{ color: "#DC2626", fontSize: 12, fontWeight: "600" }}>{inputError}</Text>
+      ) : null}
+
       <AnimPressable
         scaleTo={0.96}
         onPress={() => {
+          if (selectedSymptoms.length === 0 && !notes.trim()) {
+            setInputError("Please select at least one symptom or describe how you feel.");
+            return;
+          }
+          setInputError(null);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           onAnalyze({ symptoms: selectedSymptoms, duration, severity, notes });
         }}
@@ -969,23 +1102,93 @@ export function AIResultBlock({ analysis }: { analysis?: MobileSymptomAnalysis }
   );
 }
 
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+const CONDITION_PRESETS = ["Diabetes Type 2", "Hypertension", "Asthma", "Thyroid", "Heart Disease"];
+const MEDICATION_PRESETS = ["Metformin 500mg", "Amlodipine 5mg", "Atorvastatin 10mg", "Pantoprazole 40mg", "Vitamin D3"];
+const ALLERGY_PRESETS = ["Penicillin", "Sulfa drugs", "Aspirin", "Dust", "Pollens", "Nuts", "Latex"];
+
+type ProfileEditorKind = "dob" | "blood" | "conditions" | "medications" | "allergies" | null;
+
 // ─── ProfileBlocks ────────────────────────────────────────────────────────────
 export const ProfileBlocks = memo(function ProfileBlocks() {
-  const { user, logout } = useAuth();
+  const { user, logout, refetchUser } = useAuth();
   const router = useRouter();
+  const [editorKind, setEditorKind] = useState<ProfileEditorKind>(null);
+  const [draftValue, setDraftValue] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const profile = user || {
     name: userProfile.name,
     email: userProfile.email,
     phone: "+91 9999900000",
     DOB: "1994-06-15",
+    bloodGroup: "O+",
     allergies: userProfile.allergies,
     conditions: userProfile.chronicConditions,
     medications: userProfile.currentMedications
   };
 
+  const conditions = profile.conditions ?? [];
+  const medications = profile.medications ?? [];
+  const allergies = profile.allergies ?? [];
+
   const getInitials = (nameStr: string) =>
     nameStr.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+
+  async function savePatch(patch: Record<string, unknown>) {
+    setSaving(true);
+    try {
+      await updateProfile(patch);
+      await refetchUser();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: any) {
+      Alert.alert("Update failed", err?.message || "Unable to update profile right now.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleListItem(
+    field: "conditions" | "medications" | "allergies",
+    currentList: string[],
+    item: string
+  ) {
+    const clean = item.trim();
+    if (!clean) return;
+    const exists = currentList.some((x) => x.toLowerCase() === clean.toLowerCase());
+    const next = exists
+      ? currentList.filter((x) => x.toLowerCase() !== clean.toLowerCase())
+      : [...currentList, clean];
+    await savePatch({ [field]: next });
+  }
+
+  function openEditor(kind: ProfileEditorKind) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (kind === "dob") {
+      setDraftValue(profile.DOB || "");
+    } else {
+      setDraftValue("");
+    }
+    setEditorKind(kind);
+  }
+
+  const activeList =
+    editorKind === "conditions"
+      ? conditions
+      : editorKind === "medications"
+        ? medications
+        : editorKind === "allergies"
+          ? allergies
+          : [];
+
+  const activePresets =
+    editorKind === "conditions"
+      ? CONDITION_PRESETS
+      : editorKind === "medications"
+        ? MEDICATION_PRESETS
+        : editorKind === "allergies"
+          ? ALLERGY_PRESETS
+          : [];
 
   return (
     <View style={styles.listGap}>
@@ -1022,56 +1225,275 @@ export const ProfileBlocks = memo(function ProfileBlocks() {
         </View>
       </FadeInView>
 
-      {/* Stat Cards */}
+      {/* Interactive Stat Cards */}
       <View style={styles.profileStatsRow}>
-        {[
-          { icon: "🎂", label: "DOB", value: profile.DOB || "Not set", border: C.cyan },
-          { icon: "🩸", label: "Blood", value: "O+ (Mock)", border: C.rose },
-          { icon: "💊", label: "Meds", value: `${profile.medications?.length ?? 0} active`, border: C.violet },
-        ].map((stat, idx) => (
-          <FadeInView key={stat.label} initY={12} delay={idx * 70} style={[styles.profileStatCard, { borderColor: stat.border }]}>
-            <Text style={styles.profileStatIcon}>{stat.icon}</Text>
-            <Text style={styles.profileStatValue}>{stat.label}</Text>
-            <Text style={styles.profileStatLabel}>{stat.value}</Text>
-          </FadeInView>
-        ))}
+        <AnimPressable
+          containerStyle={{ flex: 1 }}
+          scaleTo={0.95}
+          onPress={() => openEditor("dob")}
+          style={[styles.profileStatCard, { borderColor: C.cyan }]}
+        >
+          <Text style={styles.profileStatIcon}>🎂</Text>
+          <Text style={styles.profileStatValue}>DOB</Text>
+          <Text style={styles.profileStatLabel}>{profile.DOB || "Tap to set"}</Text>
+        </AnimPressable>
+
+        <AnimPressable
+          containerStyle={{ flex: 1 }}
+          scaleTo={0.95}
+          onPress={() => openEditor("blood")}
+          style={[styles.profileStatCard, { borderColor: C.rose }]}
+        >
+          <Text style={styles.profileStatIcon}>🩸</Text>
+          <Text style={styles.profileStatValue}>Blood</Text>
+          <Text style={styles.profileStatLabel}>{profile.bloodGroup || "Tap to set"}</Text>
+        </AnimPressable>
+
+        <AnimPressable
+          containerStyle={{ flex: 1 }}
+          scaleTo={0.95}
+          onPress={() => openEditor("medications")}
+          style={[styles.profileStatCard, { borderColor: C.violet }]}
+        >
+          <Text style={styles.profileStatIcon}>💊</Text>
+          <Text style={styles.profileStatValue}>Meds</Text>
+          <Text style={styles.profileStatLabel}>{medications.length} active</Text>
+        </AnimPressable>
       </View>
 
-      <SectionTitle title="Chronic Conditions" />
-      {profile.conditions && profile.conditions.length > 0 ? (
-        profile.conditions.map((item: string, idx: number) => (
-          <FadeInView key={item} initX={-12} delay={idx * 50} style={styles.conditionTag}>
-            <Text style={styles.conditionIcon}>⚕</Text>
-            <Text style={styles.conditionText}>{item}</Text>
-          </FadeInView>
-        ))
+      {/* Chronic Conditions */}
+      <SectionTitle title="Chronic Conditions" action="+ Add" onActionPress={() => openEditor("conditions")} />
+      {conditions.length > 0 ? (
+        <View style={styles.listGapSmall}>
+          {conditions.map((item: string) => (
+            <View key={item} style={[styles.conditionTag, { justifyContent: "space-between" }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
+                <Text style={styles.conditionIcon}>⚕</Text>
+                <Text style={styles.conditionText}>{item}</Text>
+              </View>
+              <Pressable
+                onPress={() => toggleListItem("conditions", conditions, item)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.removeTagText}>✕</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       ) : (
-        <Card soft><Text style={styles.profileMutedText}>No chronic conditions added.</Text></Card>
+        <AnimPressable scaleTo={0.98} onPress={() => openEditor("conditions")}>
+          <Card soft>
+            <Text style={styles.profileMutedText}>No chronic conditions added. Tap to add →</Text>
+          </Card>
+        </AnimPressable>
       )}
 
-      <SectionTitle title="Current Medications" />
-      {profile.medications && profile.medications.length > 0 ? (
-        profile.medications.map((item: string, idx: number) => (
-          <FadeInView key={item} initX={-12} delay={idx * 50} style={styles.medicationTag}>
-            <Text style={styles.medicationIcon}>💊</Text>
-            <Text style={styles.medicationText}>{item}</Text>
-          </FadeInView>
-        ))
+      {/* Current Medications */}
+      <SectionTitle title="Current Medications" action="+ Add" onActionPress={() => openEditor("medications")} />
+      {medications.length > 0 ? (
+        <View style={styles.listGapSmall}>
+          {medications.map((item: string) => (
+            <View key={item} style={[styles.medicationTag, { justifyContent: "space-between" }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
+                <Text style={styles.medicationIcon}>💊</Text>
+                <Text style={styles.medicationText}>{item}</Text>
+              </View>
+              <Pressable
+                onPress={() => toggleListItem("medications", medications, item)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.removeTagText}>✕</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       ) : (
-        <Card><Text style={styles.profileMutedText}>No regular medications listed.</Text></Card>
+        <AnimPressable scaleTo={0.98} onPress={() => openEditor("medications")}>
+          <Card>
+            <Text style={styles.profileMutedText}>No regular medications listed. Tap to add →</Text>
+          </Card>
+        </AnimPressable>
       )}
 
-      <SectionTitle title="Allergies" />
-      {profile.allergies && profile.allergies.length > 0 ? (
-        profile.allergies.map((item: string, idx: number) => (
-          <FadeInView key={item} initX={-12} delay={idx * 50} style={styles.allergyTag}>
-            <Text style={styles.allergyIcon}>⚠️</Text>
-            <Text style={styles.allergyText}>{item}</Text>
-          </FadeInView>
-        ))
+      {/* Allergies */}
+      <SectionTitle title="Allergies" action="+ Add" onActionPress={() => openEditor("allergies")} />
+      {allergies.length > 0 ? (
+        <View style={styles.listGapSmall}>
+          {allergies.map((item: string) => (
+            <View key={item} style={[styles.allergyTag, { justifyContent: "space-between" }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
+                <Text style={styles.allergyIcon}>⚠️</Text>
+                <Text style={styles.allergyText}>{item}</Text>
+              </View>
+              <Pressable
+                onPress={() => toggleListItem("allergies", allergies, item)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.removeTagText}>✕</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       ) : (
-        <Card><Text style={styles.profileMutedText}>No allergies declared.</Text></Card>
+        <AnimPressable scaleTo={0.98} onPress={() => openEditor("allergies")}>
+          <Card>
+            <Text style={styles.profileMutedText}>No allergies declared. Tap to add →</Text>
+          </Card>
+        </AnimPressable>
       )}
+
+      {/* Quick Profile Field Editor Modal */}
+      <Modal
+        visible={editorKind !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditorKind(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>
+                  {editorKind === "dob"
+                    ? "🎂 Date of Birth"
+                    : editorKind === "blood"
+                      ? "🩸 Select Blood Group"
+                      : editorKind === "conditions"
+                        ? "⚕ Chronic Conditions"
+                        : editorKind === "medications"
+                          ? "💊 Current Medications"
+                          : "⚠️ Allergies"}
+                </Text>
+                <Text style={styles.modalBrand}>
+                  {editorKind === "dob"
+                    ? "Enter YYYY-MM-DD (e.g. 1998-05-14)"
+                    : editorKind === "blood"
+                      ? "Tap your blood group to save"
+                      : "Tap presets or add your own entry"}
+                </Text>
+              </View>
+              <Pressable onPress={() => setEditorKind(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={{ fontSize: 18, fontWeight: "800", color: C.slate500 }}>✕</Text>
+              </Pressable>
+            </View>
+
+            {editorKind === "dob" ? (
+              <View style={{ gap: 12 }}>
+                <TextInput
+                  value={draftValue}
+                  onChangeText={setDraftValue}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={C.slate400}
+                  style={styles.profileModalInput}
+                />
+                <AnimPressable
+                  scaleTo={0.97}
+                  disabled={saving}
+                  onPress={async () => {
+                    await savePatch({ DOB: draftValue.trim() });
+                    setEditorKind(null);
+                  }}
+                  style={styles.profileModalSaveBtn}
+                >
+                  {saving ? (
+                    <ActivityIndicator color={C.navy} />
+                  ) : (
+                    <Text style={styles.profileModalSaveText}>Save Date of Birth</Text>
+                  )}
+                </AnimPressable>
+              </View>
+            ) : null}
+
+            {editorKind === "blood" ? (
+              <View style={styles.rowWrap}>
+                {BLOOD_GROUPS.map((bg) => {
+                  const selected = profile.bloodGroup === bg;
+                  return (
+                    <Pressable
+                      key={bg}
+                      disabled={saving}
+                      onPress={async () => {
+                        await savePatch({ bloodGroup: bg });
+                        setEditorKind(null);
+                      }}
+                      style={[
+                        styles.symptomChip,
+                        selected ? styles.symptomChipActive : styles.symptomChipInactive
+                      ]}
+                    >
+                      <Text style={[styles.chipText, selected ? styles.textWhite : styles.textInk]}>
+                        {bg}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {editorKind === "conditions" || editorKind === "medications" || editorKind === "allergies" ? (
+              <View style={{ gap: 14 }}>
+                <View style={styles.rowWrap}>
+                  {activePresets.map((preset) => {
+                    const selected = activeList.some((x) => x.toLowerCase() === preset.toLowerCase());
+                    return (
+                      <Pressable
+                        key={preset}
+                        disabled={saving}
+                        onPress={() => toggleListItem(editorKind, activeList, preset)}
+                        style={[
+                          styles.symptomChip,
+                          selected ? styles.symptomChipActive : styles.symptomChipInactive
+                        ]}
+                      >
+                        <Text style={[styles.chipText, selected ? styles.textWhite : styles.textInk]}>
+                          {selected ? "✓ " : "+ "}
+                          {preset}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <TextInput
+                    value={draftValue}
+                    onChangeText={setDraftValue}
+                    placeholder={`Add custom ${editorKind.slice(0, -1)}...`}
+                    placeholderTextColor={C.slate400}
+                    style={[styles.profileModalInput, { flex: 1 }]}
+                  />
+                  <Pressable
+                    disabled={saving || !draftValue.trim()}
+                    onPress={async () => {
+                      const val = draftValue.trim();
+                      if (!val) return;
+                      if (!activeList.some((x) => x.toLowerCase() === val.toLowerCase())) {
+                        await savePatch({ [editorKind]: [...activeList, val] });
+                      }
+                      setDraftValue("");
+                    }}
+                    style={[
+                      styles.profileModalAddBtn,
+                      !draftValue.trim() && { opacity: 0.5 }
+                    ]}
+                  >
+                    <Text style={styles.profileModalAddText}>Add</Text>
+                  </Pressable>
+                </View>
+
+                <AnimPressable
+                  scaleTo={0.97}
+                  onPress={() => setEditorKind(null)}
+                  style={styles.profileModalSaveBtn}
+                >
+                  <Text style={styles.profileModalSaveText}>Done</Text>
+                </AnimPressable>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 });
@@ -1079,14 +1501,16 @@ export const ProfileBlocks = memo(function ProfileBlocks() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   screenContainer: { flex: 1, backgroundColor: C.sky },
-  headerOuter: { paddingTop: 52, paddingBottom: 20, paddingHorizontal: 20, backgroundColor: C.navy, position: "relative", overflow: "hidden" },
-  headerGlowBall: { position: "absolute", right: -40, top: -20, width: 180, height: 180, borderRadius: 90, backgroundColor: "rgba(6,182,212,0.18)" },
+  headerOuter: { paddingTop: 52, paddingBottom: 20, paddingHorizontal: 18, backgroundColor: C.navy, position: "relative", overflow: "hidden" },
+  headerGlowBall: { position: "absolute", right: -50, top: -35, width: 160, height: 160, borderRadius: 80, backgroundColor: "rgba(6,182,212,0.08)" },
   headerContent: { gap: 6 },
   headerTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
   appNameBadge: { backgroundColor: "rgba(6,182,212,0.2)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: "rgba(6,182,212,0.4)" },
-  headerAppName: { color: C.cyan, fontSize: 12, fontWeight: "800", letterSpacing: 0.5 },
-  avatarCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(6,182,212,0.3)", borderWidth: 2, borderColor: C.cyan, alignItems: "center", justifyContent: "center" },
-  avatarText: { color: C.white, fontWeight: "800", fontSize: 16 },
+  headerAppName: { color: C.cyan, fontSize: 12, fontWeight: "800", letterSpacing: 0.4 },
+  avatarCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(6,182,212,0.25)", borderWidth: 1.5, borderColor: C.cyan, alignItems: "center", justifyContent: "center" },
+  avatarText: { color: C.white, fontWeight: "800", fontSize: 13 },
+  headerLogoutButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(239,68,68,0.2)", borderWidth: 1, borderColor: "rgba(252,165,165,0.45)", alignItems: "center", justifyContent: "center" },
+  headerLogoutIcon: { fontSize: 15 },
   headerTitle: { color: C.white, fontSize: 26, fontWeight: "900", letterSpacing: -0.5 },
   headerSubtitle: { color: "rgba(255,255,255,0.65)", fontSize: 14, lineHeight: 20, marginTop: 2 },
   scrollContent: { padding: 16, gap: 16 },
@@ -1124,8 +1548,9 @@ const styles = StyleSheet.create({
   sectionTitleText: { fontSize: 11, fontWeight: "800", color: C.slate500, letterSpacing: 1.2 },
   sectionTitleAction: { fontSize: 13, fontWeight: "700", color: C.cyan },
   categoryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  categoryCardSlot: { width: "31%" },
   rowWrap: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  categoryCard: { width: "30%", minWidth: 96, backgroundColor: C.white, borderRadius: 16, borderWidth: 1.5, borderColor: C.slate200, padding: 12, alignItems: "center", gap: 6, shadowColor: C.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 1, shadowRadius: 6, elevation: 2 },
+  categoryCard: { width: "100%", backgroundColor: C.white, borderRadius: 16, borderWidth: 1.5, borderColor: C.slate200, paddingVertical: 12, paddingHorizontal: 8, alignItems: "center", gap: 6, shadowColor: C.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 1, shadowRadius: 6, elevation: 2 },
   categoryCardActive: { borderColor: C.cyan },
   categoryIconWrapper: { width: 44, height: 44, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   categoryIconWrapperActive: { backgroundColor: C.white },
@@ -1227,7 +1652,33 @@ const styles = StyleSheet.create({
   allergyTag: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.roseLight, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: "#FECDD3" },
   allergyIcon: { fontSize: 16 },
   allergyText: { fontWeight: "700", color: "#9F1239", fontSize: 13 },
-  profileMutedText: { color: C.slate400, fontSize: 13 },
+  profileMutedText: { color: C.slate500, fontSize: 13, fontWeight: "500" },
+  removeTagText: { fontSize: 14, fontWeight: "800", color: C.slate500, paddingHorizontal: 4 },
+  profileModalInput: {
+    borderWidth: 1.5,
+    borderColor: C.cyan,
+    borderRadius: 12,
+    backgroundColor: C.sky,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: C.slate900
+  },
+  profileModalSaveBtn: {
+    backgroundColor: C.cyan,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center"
+  },
+  profileModalSaveText: { color: C.navy, fontWeight: "800", fontSize: 15 },
+  profileModalAddBtn: {
+    backgroundColor: C.navy,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    justifyContent: "center",
+    alignItems: "center"
+  },
+  profileModalAddText: { color: C.cyan, fontWeight: "800", fontSize: 14 },
   profileAvatar: { width: 74, height: 74, borderRadius: 24, backgroundColor: C.cyanLight, alignSelf: "center", alignItems: "center", justifyContent: "center" },
   profileFactsRow: { flexDirection: "row", gap: 12 },
   profileFactValue: { fontSize: 20, fontWeight: "800", color: C.cyanDark },
@@ -1281,18 +1732,18 @@ const styles = StyleSheet.create({
   toastDismissBtn: { padding: 2 },
   toastDismissText: { fontSize: 14, fontWeight: "800" },
   headerCartButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.15)",
+    borderColor: "rgba(255, 255, 255, 0.22)",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
   },
   headerCartIcon: {
-    fontSize: 18,
+    fontSize: 16,
   },
   headerCartBadge: {
     position: "absolute",

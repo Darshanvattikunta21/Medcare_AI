@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -117,12 +116,8 @@ export default function AdminScreen() {
   }) ?? [];
 
   return (
-    <MobileScreen activePath="/profile" title="Pharmacist Panel" subtitle="Manage Stock & Delivery">
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        {/* Back Link */}
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>← Back to Profile</Text>
-        </TouchableOpacity>
+    <MobileScreen activePath="/admin" title="Inventory & Delivery" subtitle="Manage Stock & Rates">
+      <View style={styles.scrollContent}>
 
         {loading && (
           <View style={styles.loadingContainer}>
@@ -284,7 +279,7 @@ export default function AdminScreen() {
             </Card>
           </View>
         )}
-      </ScrollView>
+      </View>
     </MobileScreen>
   );
 }

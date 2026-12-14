@@ -6,13 +6,15 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// Watch all workspace packages
-config.watchFolders = [workspaceRoot];
+// Watch only workspace packages (hoisted node_modules in .npmrc avoids crawling all of root/apps/web/.next)
+config.watchFolders = [
+  path.resolve(workspaceRoot, 'packages')
+];
 
-// Let Metro resolve packages in both local and workspace root node_modules
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules')
 ];
 
 module.exports = config;
+

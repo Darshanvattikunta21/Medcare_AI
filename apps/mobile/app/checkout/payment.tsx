@@ -1,9 +1,30 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useStripe } from "@stripe/stripe-react-native";
-import RazorpayCheckout from "react-native-razorpay";
 import { createPaymentIntent, submitCheckout, getErrorMessage } from "@medicare/api-client";
+
+// Safe dynamic imports for Expo Go compatibility (native modules may be absent in Expo Go)
+let useStripeHook: () => {
+  initPaymentSheet: (params: any) => Promise<{ error?: { message: string } }>;
+  presentPaymentSheet: () => Promise<{ error?: { code?: string; message: string } }>;
+} = () => ({
+  initPaymentSheet: async () => ({ error: { message: "Stripe native module unavailable in Expo Go." } }),
+  presentPaymentSheet: async () => ({ error: { message: "Stripe native module unavailable in Expo Go." } })
+});
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const stripeMod = require("@stripe/stripe-react-native");
+  if (stripeMod?.useStripe) {
+    useStripeHook = stripeMod.useStripe;
+  }
+} catch {}
+
+let RazorpayCheckoutModule: { open: (options: any) => Promise<any> } | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const rzp = require("react-native-razorpay");
+  RazorpayCheckoutModule = rzp?.default ?? rzp ?? null;
+} catch {}
 import { MobileScreen, Card } from "../../components/mobile-ui";
 import { useAuth } from "../../lib/use-auth";
 import { useCart } from "../../lib/use-cart";
@@ -20,7 +41,7 @@ export default function CheckoutPaymentScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { clearCart } = useCart();
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const { initPaymentSheet, presentPaymentSheet } = useStripeHook();
 
   const { method, amount, currency, addressId } = useLocalSearchParams<{
     method: string;
@@ -219,7 +240,11 @@ export default function CheckoutPaymentScreen() {
         theme: { color: "#1d9e75" }
       };
 
-      const paymentData = await RazorpayCheckout.open(options);
+      if (!RazorpayCheckoutModule?.open) {
+        throw new Error("Razorpay native checkout is unavailable in Expo Go. Use Simulated Payment instead.");
+      }
+
+      const paymentData = await RazorpayCheckoutModule.open(options);
 
       // paymentData contains razorpay_payment_id, razorpay_order_id, razorpay_signature
       const res = await submitCheckout({

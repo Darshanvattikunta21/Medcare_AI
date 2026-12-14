@@ -14,7 +14,9 @@ import {
 } from "react-native";
 
 const PREDEFINED_ALLERGIES = ["Penicillin", "Sulfa drugs", "Aspirin", "Nuts", "Pollens", "Latex"];
-const PREDEFINED_CONDITIONS = ["Diabetes", "Hypertension", "Asthma", "Heart disease", "Chronic kidney disease"];
+const PREDEFINED_CONDITIONS = ["Diabetes Type 2", "Hypertension", "Asthma", "Heart disease", "Chronic kidney disease"];
+const PREDEFINED_MEDICATIONS = ["Metformin 500mg", "Amlodipine 5mg", "Atorvastatin 10mg", "Pantoprazole 40mg", "Vitamin D3"];
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 
 export default function ProfileEditScreen() {
   const router = useRouter();
@@ -29,8 +31,10 @@ export default function ProfileEditScreen() {
   const [lastName, setLastName] = useState(initialLastName);
   const [phone, setPhone] = useState(user?.phone || "");
   const [dob, setDob] = useState(user?.DOB || "");
+  const [bloodGroup, setBloodGroup] = useState(user?.bloodGroup || "");
   const [selectedAllergies, setSelectedAllergies] = useState<string[]>(user?.allergies || []);
   const [selectedConditions, setSelectedConditions] = useState<string[]>(user?.conditions || []);
+  const [selectedMedications, setSelectedMedications] = useState<string[]>(user?.medications || []);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +48,12 @@ export default function ProfileEditScreen() {
   const toggleCondition = (condition: string) => {
     setSelectedConditions((current) =>
       current.includes(condition) ? current.filter((c) => c !== condition) : [...current, condition]
+    );
+  };
+
+  const toggleMedication = (medication: string) => {
+    setSelectedMedications((current) =>
+      current.includes(medication) ? current.filter((m) => m !== medication) : [...current, medication]
     );
   };
 
@@ -76,8 +86,10 @@ export default function ProfileEditScreen() {
         name: `${firstName.trim()} ${lastName.trim()}`,
         phone: phone.trim(),
         DOB: dob.trim(),
+        bloodGroup: bloodGroup.trim(),
         allergies: selectedAllergies,
-        conditions: selectedConditions
+        conditions: selectedConditions,
+        medications: selectedMedications
       });
       await refetchUser();
       router.back();
@@ -145,6 +157,24 @@ export default function ProfileEditScreen() {
             placeholder="1990-01-01"
             style={styles.field}
           />
+
+          <Text style={styles.label}>Blood Group</Text>
+          <View style={styles.chipsRow}>
+            {BLOOD_GROUPS.map((bg) => {
+              const selected = bloodGroup === bg;
+              return (
+                <Pressable
+                  key={bg}
+                  onPress={() => setBloodGroup(selected ? "" : bg)}
+                  style={[styles.chip, selected && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                    {selected ? "✓ " : ""}{bg}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </Card>
 
         <Card>
@@ -182,6 +212,27 @@ export default function ProfileEditScreen() {
                 >
                   <Text style={[styles.chipText, selected && styles.chipTextActive]}>
                     {selected ? "✓ " : ""}{condition}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        <Card>
+          <Text style={styles.sectionHeader}>Current Medications</Text>
+          <Text style={styles.description}>Select active regular medications for safety checks:</Text>
+          <View style={styles.chipsRow}>
+            {PREDEFINED_MEDICATIONS.map((med) => {
+              const selected = selectedMedications.includes(med);
+              return (
+                <Pressable
+                  key={med}
+                  onPress={() => toggleMedication(med)}
+                  style={[styles.chip, selected && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                    {selected ? "✓ " : ""}{med}
                   </Text>
                 </Pressable>
               );

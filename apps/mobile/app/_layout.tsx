@@ -4,9 +4,22 @@ import { AuthProvider, useAuth } from "../lib/use-auth";
 import { CartProvider } from "../lib/use-cart";
 import React, { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { StripeProvider } from "@stripe/stripe-react-native";
 import Constants from "expo-constants";
 import { setApiBaseUrl } from "@medicare/api-client";
+
+// Safe dynamic import so Expo Go / simulators without matching native Stripe module don't crash on boot
+let StripeProviderComponent: React.ComponentType<any> = ({ children }: { children: React.ReactNode }) => (
+  <>{children}</>
+);
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const stripe = require("@stripe/stripe-react-native");
+  if (stripe?.StripeProvider) {
+    StripeProviderComponent = stripe.StripeProvider;
+  }
+} catch {
+  // Fallback no-op wrapper when Stripe native module isn't available
+}
 
 const STRIPE_PUBLISHABLE_KEY =
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "pk_test_placeholder";
@@ -81,7 +94,7 @@ function AppNavigation() {
 
 export default function RootLayout() {
   return (
-    <StripeProvider
+    <StripeProviderComponent
       publishableKey={STRIPE_PUBLISHABLE_KEY}
       merchantIdentifier="merchant.com.medicareai.app"
       urlScheme="medicareai"
@@ -93,7 +106,7 @@ export default function RootLayout() {
           </CartProvider>
         </AuthProvider>
       </AppSnapshotProvider>
-    </StripeProvider>
+    </StripeProviderComponent>
   );
 }
 

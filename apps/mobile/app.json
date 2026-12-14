@@ -3,7 +3,10 @@
     "name": "MediCare AI",
     "slug": "medicare-ai",
     "scheme": "medicareai",
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "orientation": "portrait",
     "android": {
       "package": "com.medicareai.app",
@@ -52,7 +55,8 @@
           "merchantIdentifier": "merchant.com.medicareai.app",
           "enableGooglePay": true
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }

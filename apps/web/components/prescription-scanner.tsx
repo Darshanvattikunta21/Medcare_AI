@@ -332,7 +332,7 @@ export function PrescriptionScannerModal({
               <span style={{ fontSize: "2.5rem" }}>📷</span>
               <strong style={{ fontSize: "1rem" }}>Scan Prescription Live</strong>
               <span style={{ fontSize: "0.82rem", color: "#a7f3d0" }}>
-                Use your camera to scan a doctor's Rx note
+                Use your camera to scan a doctor&apos;s Rx note
               </span>
             </button>
 
@@ -830,7 +830,7 @@ export function PrescriptionScannerModal({
                 Medicines Added to Cart!
               </h3>
               <p style={{ fontSize: "0.88rem", color: "#6b7280", lineHeight: 1.6 }}>
-                {selectedCount} prescribed medicine{selectedCount !== 1 ? "s have" : " has"} been added to your cart from your doctor's prescription.
+                {selectedCount} prescribed medicine{selectedCount !== 1 ? "s have" : " has"} been added to your cart from your doctor&apos;s prescription.
               </p>
             </div>
 
@@ -923,14 +923,14 @@ export function PrescriptionBanner({ onScanClick }: { onScanClick: () => void })
               letterSpacing: "0.06em"
             }}
           >
-            📋 Doctor's Prescription
+            📋 Doctor&apos;s Prescription
           </span>
         </div>
         <strong style={{ fontSize: "1rem", color: "#ffffff", display: "block", marginBottom: 4 }}>
           Upload Prescription & Order
         </strong>
         <p style={{ fontSize: "0.78rem", color: "#a7f3d0", lineHeight: 1.5, margin: 0 }}>
-          Scan your doctor's Rx note to auto-match and add medicines to your cart instantly.
+          Scan your doctor&apos;s Rx note to auto-match and add medicines to your cart instantly.
         </p>
       </div>
       <button

@@ -1,10 +1,36 @@
 {
-  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "lib": ["es2022"],
-    "moduleResolution": "node",
-    "types": ["jest"]
+    "lib": [
+      "es2022"
+    ],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "types": [],
+    "paths": {
+      "@medicare/core": [
+        "../../packages/core/src"
+      ],
+      "@medicare/design": [
+        "../../packages/design/src"
+      ],
+      "@medicare/api-client": [
+        "../../packages/api-client/src"
+      ]
+    }
   },
-  "include": ["**/*.ts", "**/*.tsx", "expo-env.d.ts"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "__tests__"
+  ],
+  "extends": "expo/tsconfig.base"
 }

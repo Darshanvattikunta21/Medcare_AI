@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { Router, Request, Response, NextFunction } from "express";
-import multer from "multer";
+// multer optional import
 import { analyzePrescription, getPrescription, listPrescriptionReviewQueue, listPrescriptions, updatePrescriptionStatus } from "../services/prescriptions.service";
 import { inferMedicineSuggestionsFromText } from "../services/medication-safety.service";
 
@@ -8,9 +8,17 @@ const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => P
 const getRouteParam = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
 
 export const prescriptionsRouter = Router();
-const upload = multer({ limits: { fileSize: 8 * 1024 * 1024 } });
+let uploadSingleFile: (req: Request, res: Response, next: NextFunction) => void = (_req, _res, next) => next();
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const multer = require("multer");
+  const upload = multer({ limits: { fileSize: 8 * 1024 * 1024 } });
+  uploadSingleFile = upload.single("file");
+} catch {
+  uploadSingleFile = (_req, _res, next) => next();
+}
 
-prescriptionsRouter.post("/verify", upload.single("file"), asyncHandler(async (req: Request, res: Response) => {
+prescriptionsRouter.post("/verify", uploadSingleFile, asyncHandler(async (req: Request, res: Response) => {
   let textContent = "";
 
   const customReq = req as any;

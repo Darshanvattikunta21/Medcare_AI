@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 type OfflineBannerProps = {
@@ -38,8 +38,8 @@ export function OfflineBanner({
   onDismiss,
   variant = "offline"
 }: OfflineBannerProps) {
-  const slideAnim = useRef(new Animated.Value(-80)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const [slideAnim] = useState(() => new Animated.Value(-80));
+  const [opacityAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (visible) {

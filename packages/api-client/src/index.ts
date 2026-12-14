@@ -35,6 +35,8 @@ export type ProfileData = {
   name: string;
   email: string;
   phone?: string;
+  DOB?: string;
+  bloodGroup?: string;
   conditions?: string[];
   medications?: string[];
   allergies?: string[];
@@ -173,6 +175,7 @@ export class ApiClientError extends Error {
     this.name = "ApiClientError";
     this.status = options?.status;
     this.code = options?.code;
+    Object.setPrototypeOf(this, ApiClientError.prototype);
   }
 }
 
@@ -377,11 +380,15 @@ async function requestJson<T>(path: string, options?: RequestOptions): Promise<T
       return fallback;
     }
 
-    console.error("[api-client] request failed", {
-      method: options?.method ?? "GET",
-      path,
-      message: toErrorMessage(error)
-    });
+    const status = (error as { status?: number } | null)?.status;
+    const isClientStatus = typeof status === "number" && status >= 400 && status < 500;
+    if (!isClientStatus) {
+      console.error("[api-client] request failed", {
+        method: options?.method ?? "GET",
+        path,
+        message: toErrorMessage(error)
+      });
+    }
     throw error;
   }
 }
@@ -439,11 +446,11 @@ export async function fetchOrder(id: string, baseUrl?: string) {
 }
 
 export async function fetchProfile(baseUrl?: string) {
-  return requestJson<ProfileData>("/api/profile", { baseUrl });
+  return requestJson<ProfileData>("/api/profile", { baseUrl, fallback: fallbackSnapshot.profile });
 }
 
 export async function fetchCurrentUser(baseUrl?: string) {
-  return requestJson<ProfileData>("/api/auth/me", { baseUrl });
+  return requestJson<ProfileData>("/api/auth/me", { baseUrl, fallback: fallbackSnapshot.profile });
 }
 
 export async function updateProfile(payload: Record<string, unknown>, baseUrl?: string) {
@@ -458,12 +465,35 @@ export async function updateProfile(payload: Record<string, unknown>, baseUrl?: 
   });
 }
 
+export async function fetchProfileSettings(baseUrl?: string) {
+  return requestJson<ProfileSettings>("/api/profile/settings", {
+    baseUrl,
+    fallback: {
+      notificationsEnabled: true,
+      biometricLogin: true,
+      darkMode: false,
+      language: "English"
+    }
+  });
+}
+
+export async function updateProfileSettings(
+  payload: Partial<ProfileSettings>,
+  baseUrl?: string
+) {
+  return requestJson<ProfileSettings>("/api/profile/settings", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+    baseUrl
+  });
+}
+
 export async function fetchNotifications(baseUrl?: string) {
-  return requestJson<AppSnapshot["notifications"]>("/api/profile/notifications", { baseUrl });
+  return requestJson<AppSnapshot["notifications"]>("/api/profile/notifications", { baseUrl, fallback: fallbackSnapshot.notifications });
 }
 
 export async function fetchPrescriptions(baseUrl?: string) {
-  return requestJson<PrescriptionData[]>("/api/prescriptions", { baseUrl });
+  return requestJson<PrescriptionData[]>("/api/prescriptions", { baseUrl, fallback: fallbackSnapshot.prescriptions });
 }
 
 export function getPrescriptionFileUrl(prescriptionId: string, baseUrl?: string) {

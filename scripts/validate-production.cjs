@@ -5,6 +5,10 @@ const { spawnSync } = require("node:child_process");
 const root = process.cwd();
 let errors = 0;
 
+// Ensure standard node and workspace bin paths are in PATH
+const extraPaths = [path.join(root, "node_modules", ".bin"), "C:\\Program Files\\nodejs"];
+process.env.PATH = `${extraPaths.join(path.delimiter)}${path.delimiter}${process.env.PATH || ""}`;
+
 function pass(message) {
   console.log(`[ok] ${message}`);
 }
