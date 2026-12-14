@@ -473,6 +473,26 @@ test("prescription verify matches brand aliases, OCR typos, rejects noise, and r
     assert.equal(ocrBody.ocrProvider, "tesseract-ocr");
     assert.equal(ocrBody.verificationStatus, "VERIFIED");
     assert.ok(ocrBody.matchedCatalogIds.includes("cetirizine-10"), `Extracted "${ocrBody.extractedText}"`);
+
+    // 4. JSON base64 upload path (used by Expo SDK 58 mobile fetch)
+    const b64Res = await fetch(`${baseUrl}/api/v1/prescriptions/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(loginBody.token) },
+      body: JSON.stringify({
+        fileContentBase64: bmpBuffer.toString("base64"),
+        fileName: "mobile-scan.bmp",
+        fileType: "image/bmp"
+      })
+    });
+    assert.equal(b64Res.status, 200);
+    const b64Body = (await b64Res.json()) as {
+      verificationStatus: string;
+      matchedCatalogIds: string[];
+      ocrProvider?: string;
+    };
+    assert.equal(b64Body.ocrProvider, "tesseract-ocr");
+    assert.equal(b64Body.verificationStatus, "VERIFIED");
+    assert.ok(b64Body.matchedCatalogIds.includes("cetirizine-10"));
   });
   await terminateOcrWorker();
 });

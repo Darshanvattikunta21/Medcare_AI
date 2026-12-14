@@ -24,6 +24,7 @@ type PickedImage = {
   uri: string;
   name: string;
   mimeType: string;
+  base64?: string;
 };
 
 type ScreenState = "idle" | "processing" | "verified" | "rejected" | "error";
@@ -93,8 +94,8 @@ export default function PrescriptionsUploadScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: "images",
       allowsEditing: false,
-      quality: 0.85,
-      base64: false
+      quality: 0.9,
+      base64: true
     });
 
     if (!result.canceled && result.assets.length > 0) {
@@ -102,16 +103,19 @@ export default function PrescriptionsUploadScreen() {
       let uploadUri = asset.uri;
       let uploadMime = asset.mimeType ?? "image/jpeg";
       let uploadName = asset.fileName ?? `prescription_${Date.now()}.jpg`;
+      let uploadBase64 = asset.base64 ?? undefined;
 
       try {
         const actions = asset.width && asset.width > 1600 ? [{ resize: { width: 1600 } }] : [];
         const normalized = await manipulateAsync(asset.uri, actions, {
-          compress: 0.9,
-          format: SaveFormat.JPEG
+          compress: 0.92,
+          format: SaveFormat.JPEG,
+          base64: true
         });
         uploadUri = normalized.uri;
         uploadMime = "image/jpeg";
         uploadName = uploadName.replace(/\.[^.]+$/, "") + ".jpg";
+        uploadBase64 = normalized.base64 ?? uploadBase64;
       } catch {
         // Keep original asset URI if manipulation isn't needed or fails
       }
@@ -119,7 +123,8 @@ export default function PrescriptionsUploadScreen() {
       setPickedImage({
         uri: uploadUri,
         name: uploadName,
-        mimeType: uploadMime
+        mimeType: uploadMime,
+        base64: uploadBase64
       });
       setExtractedOcrText(null);
       setScreenState("idle");
@@ -136,20 +141,23 @@ export default function PrescriptionsUploadScreen() {
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       quality: 0.9,
-      base64: false
+      base64: true
     });
 
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
       let uploadUri = asset.uri;
+      let uploadBase64 = asset.base64 ?? undefined;
 
       try {
         const actions = asset.width && asset.width > 1600 ? [{ resize: { width: 1600 } }] : [];
         const normalized = await manipulateAsync(asset.uri, actions, {
-          compress: 0.9,
-          format: SaveFormat.JPEG
+          compress: 0.92,
+          format: SaveFormat.JPEG,
+          base64: true
         });
         uploadUri = normalized.uri;
+        uploadBase64 = normalized.base64 ?? uploadBase64;
       } catch {
         // Keep original asset URI if manipulation isn't needed or fails
       }
@@ -157,7 +165,8 @@ export default function PrescriptionsUploadScreen() {
       setPickedImage({
         uri: uploadUri,
         name: `prescription_camera_${Date.now()}.jpg`,
-        mimeType: "image/jpeg"
+        mimeType: "image/jpeg",
+        base64: uploadBase64
       });
       setExtractedOcrText(null);
       setScreenState("idle");
@@ -178,18 +187,30 @@ export default function PrescriptionsUploadScreen() {
     setShowOfflineBanner(false);
 
     try {
-      const formData = new FormData();
-      if (extractedOcrText) {
-        formData.append("text", extractedOcrText);
+      let result: PrescriptionVerifyResponse;
+      if (extractedOcrText && extractedOcrText.trim()) {
+        result = await verifyPrescriptionOcr({ text: extractedOcrText.trim() });
+      } else if (pickedImage?.base64) {
+        result = await verifyPrescriptionOcr({
+          fileContentBase64: pickedImage.base64,
+          fileName: pickedImage.name,
+          fileType: pickedImage.mimeType
+        });
       } else if (pickedImage) {
-        formData.append("file", {
-          uri: pickedImage.uri,
-          name: pickedImage.name,
-          type: pickedImage.mimeType
-        } as unknown as Blob);
+        const fallbackManip = await manipulateAsync(pickedImage.uri, [], {
+          compress: 0.9,
+          format: SaveFormat.JPEG,
+          base64: true
+        });
+        result = await verifyPrescriptionOcr({
+          fileContentBase64: fallbackManip.base64 ?? "",
+          fileName: pickedImage.name,
+          fileType: "image/jpeg"
+        });
+      } else {
+        throw new Error("No prescription input provided.");
       }
 
-      const result = await verifyPrescriptionOcr(formData);
       setVerifyResult(result);
 
       if (result.verificationStatus === "VERIFIED") {

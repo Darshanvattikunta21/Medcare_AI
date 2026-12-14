@@ -29,6 +29,20 @@ prescriptionsRouter.post("/verify", uploadSingleFile, asyncHandler(async (req: R
   const customReq = req as any;
   if (customReq.body && typeof customReq.body.text === "string" && customReq.body.text.trim()) {
     textContent = customReq.body.text.trim();
+  } else if (
+    customReq.body &&
+    typeof customReq.body.fileContentBase64 === "string" &&
+    customReq.body.fileContentBase64.trim()
+  ) {
+    const cleanBase64 = customReq.body.fileContentBase64.replace(/^data:[^;]+;base64,/, "");
+    const buffer = Buffer.from(cleanBase64, "base64");
+    const fileType = typeof customReq.body.fileType === "string" ? customReq.body.fileType : "image/jpeg";
+    const fileName = typeof customReq.body.fileName === "string" ? customReq.body.fileName : "prescription.jpg";
+    const ocrResult = await recognizeTextFromBuffer(buffer, fileType, fileName);
+    textContent = ocrResult.text;
+    ocrProvider = ocrResult.provider;
+    ocrConfidence = ocrResult.confidence;
+    ocrWarning = ocrResult.warning;
   } else if (customReq.file) {
     const file = customReq.file as { buffer: Buffer; mimetype: string; originalname: string };
     const ocrResult = await recognizeTextFromBuffer(file.buffer, file.mimetype, file.originalname);

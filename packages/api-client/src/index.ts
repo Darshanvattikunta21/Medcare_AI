@@ -680,13 +680,22 @@ export type PrescriptionVerifyResponse = {
   message?: string;
 };
 
+export type VerifyPrescriptionOcrInput =
+  | FormData
+  | {
+      text?: string;
+      fileContentBase64?: string;
+      fileName?: string;
+      fileType?: string;
+    };
+
 /**
- * Uploads a prescription image as multipart/form-data to the production
- * OCR verification endpoint. Returns structured verification results.
+ * Uploads a prescription image (FormData on web/node or base64 JSON on Expo/mobile)
+ * to the OCR verification endpoint. Returns structured verification results.
  * No PII is logged in this function.
  */
 export async function verifyPrescriptionOcr(
-  formData: FormData,
+  input: VerifyPrescriptionOcrInput,
   baseUrl?: string
 ): Promise<PrescriptionVerifyResponse> {
   const base = resolveBaseUrl(baseUrl);
@@ -694,14 +703,16 @@ export async function verifyPrescriptionOcr(
   const token = getAuthToken();
   const abortController = new AbortController();
   const timeoutHandle = setTimeout(() => abortController.abort(), 30000);
+  const isFormData = typeof FormData !== "undefined" && input instanceof FormData;
 
   try {
     const response = await fetch(url, {
       method: "POST",
-      body: formData,
+      body: isFormData ? input : JSON.stringify(input),
       signal: abortController.signal,
       headers: {
-        // Do NOT set Content-Type — browser/RN sets it with boundary automatically
+        // Do NOT set Content-Type for FormData — browser/fetch sets it with boundary automatically
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       }
     });

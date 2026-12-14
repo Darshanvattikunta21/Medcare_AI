@@ -252,7 +252,7 @@ export default function PrescriptionsScanScreen() {
       const cropResult = await manipulateAsync(
         capturedPhoto.uri,
         actions,
-        { compress: 0.9, format: SaveFormat.JPEG }
+        { compress: 0.92, format: SaveFormat.JPEG, base64: true }
       );
 
       setCroppedImageUri(cropResult.uri);
@@ -267,14 +267,14 @@ export default function PrescriptionsScanScreen() {
       }
 
       if (!ocrText.trim()) {
-        const formData = new FormData();
-        formData.append("file", {
-          uri: cropResult.uri,
-          name: `scan_${Date.now()}.jpg`,
-          type: "image/jpeg",
-        } as unknown as Blob);
-
-        const verifyRes = await verifyPrescriptionOcr(formData);
+        if (!cropResult.base64) {
+          throw new Error("Could not encode cropped image for OCR.");
+        }
+        const verifyRes = await verifyPrescriptionOcr({
+          fileContentBase64: cropResult.base64,
+          fileName: `scan_${Date.now()}.jpg`,
+          fileType: "image/jpeg",
+        });
         ocrText = verifyRes.extractedText?.trim() ?? "";
         setMatchedMedicines(verifyRes.matchedMedicines ?? []);
         setOcrStatusNote(verifyRes.message ?? null);
