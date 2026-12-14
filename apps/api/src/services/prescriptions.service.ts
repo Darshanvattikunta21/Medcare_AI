@@ -11,11 +11,11 @@ import {
   listAllPrescriptionsDb,
   listPrescriptionsDb
 } from "./database.service";
-import { extractPrescriptionData } from "./ocr.service";
+import { extractPrescriptionDataAsync } from "./ocr.service";
 import { persistPrescriptionFile } from "./prescription-storage.service";
 import { addUserNotification, createPrescription, getCurrentUser } from "./data.service";
 
-export function analyzePrescription(
+export async function analyzePrescription(
   payload: {
     doctorName?: string;
     patientName?: string;
@@ -36,7 +36,7 @@ export function analyzePrescription(
   
   const savedFile = persistPrescriptionFile(payload);
   const providedMedicines = asOptionalStringArray(payload.medicines, "medicines") ?? undefined;
-  const extracted = extractPrescriptionData({
+  const extracted = await extractPrescriptionDataAsync({
     ...payload,
     fileContentBase64: payload.fileContentBase64
   });
@@ -198,7 +198,7 @@ async function analyzePrescriptionDb(
 
   const savedFile = persistPrescriptionFile(payload);
   const providedMedicines = asOptionalStringArray(payload.medicines, "medicines") ?? undefined;
-  const extracted = extractPrescriptionData({
+  const extracted = await extractPrescriptionDataAsync({
     ...payload,
     fileContentBase64: payload.fileContentBase64
   });

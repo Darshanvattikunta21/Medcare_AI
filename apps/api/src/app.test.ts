@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createApp } from "./app";
 import { createSeedDatabase } from "./seed";
+import { terminateOcrWorker } from "./services/ocr.service";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "medicare-api-test-"));
 const dataFile = path.join(tempDir, "db.json");
@@ -347,4 +348,131 @@ test("profile update persists DOB, bloodGroup, conditions, medications, allergie
     assert.equal(settings.biometricLogin, false);
     assert.equal(settings.notificationsEnabled, true);
   });
+});
+
+function createTextBmpBuffer(text: string): Buffer {
+  const font: Record<string, string[]> = {
+    A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+    D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+    L: ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    "6": ["01110", "10000", "11110", "10001", "10001", "10001", "01110"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
+  };
+  const scale = 6;
+  const padX = 24;
+  const padY = 24;
+  const charStep = 7 * scale;
+  const width = padX * 2 + text.length * charStep;
+  const height = padY * 2 + 7 * scale;
+  const rowStride = Math.ceil((width * 3) / 4) * 4;
+  const pixelSize = rowStride * height;
+  const buf = Buffer.alloc(54 + pixelSize, 255);
+
+  buf.write("BM", 0);
+  buf.writeUInt32LE(54 + pixelSize, 2);
+  buf.writeUInt32LE(54, 10);
+  buf.writeUInt32LE(40, 14);
+  buf.writeInt32LE(width, 18);
+  buf.writeInt32LE(height, 22);
+  buf.writeUInt16LE(1, 26);
+  buf.writeUInt16LE(24, 28);
+  buf.writeUInt32LE(pixelSize, 34);
+
+  for (let idx = 0; idx < text.length; idx++) {
+    const glyph = font[text[idx].toUpperCase()] ?? font[" "];
+    const startX = padX + idx * charStep;
+    for (let gy = 0; gy < 7; gy++) {
+      for (let gx = 0; gx < 5; gx++) {
+        if (glyph[gy][gx] !== "1") continue;
+        for (let sy = 0; sy < scale; sy++) {
+          for (let sx = 0; sx < scale; sx++) {
+            const px = startX + gx * scale + sx;
+            const py = height - 1 - (padY + gy * scale + sy);
+            const offset = 54 + py * rowStride + px * 3;
+            buf[offset] = 0;
+            buf[offset + 1] = 0;
+            buf[offset + 2] = 0;
+          }
+        }
+      }
+    }
+  }
+  return buf;
+}
+
+test("prescription verify matches brand aliases, OCR typos, rejects noise, and reads image pixels via Tesseract OCR", async () => {
+  await withServer(async (baseUrl) => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "ravi@email.com", password: "demo123" })
+    });
+    const loginBody = (await loginRes.json()) as { token?: string };
+    assert.ok(loginBody.token);
+
+    // 1. Brands, abbreviations, and common OCR spelling errors
+    const aliasForm = new FormData();
+    aliasForm.append("text", "Dr. Rao\nTab. Dolo 650\nCap. Mox 500\nTab. Pan 40\nTab. Azithromicin 500\nElectral ORS");
+    const aliasRes = await fetch(`${baseUrl}/api/v1/prescriptions/verify`, {
+      method: "POST",
+      headers: authHeader(loginBody.token),
+      body: aliasForm
+    });
+    assert.equal(aliasRes.status, 200);
+    const aliasBody = (await aliasRes.json()) as {
+      verificationStatus: string;
+      matchedCatalogIds: string[];
+    };
+    assert.equal(aliasBody.verificationStatus, "VERIFIED");
+    for (const expectedId of ["dolo-650", "amoxicillin-500", "pantoprazole-40", "azithromycin-500", "ors-sachets"]) {
+      assert.ok(aliasBody.matchedCatalogIds.includes(expectedId), `Expected ${expectedId} in ${aliasBody.matchedCatalogIds.join(",")}`);
+    }
+
+    // 2. Non-prescription text should be REJECTED (no fake Paracetamol/Cetirizine fallback)
+    const noiseForm = new FormData();
+    noiseForm.append("text", "Supermarket grocery bill bananas apples milk");
+    const noiseRes = await fetch(`${baseUrl}/api/v1/prescriptions/verify`, {
+      method: "POST",
+      headers: authHeader(loginBody.token),
+      body: noiseForm
+    });
+    assert.equal(noiseRes.status, 200);
+    const noiseBody = (await noiseRes.json()) as {
+      verificationStatus: string;
+      matchedCatalogIds: string[];
+    };
+    assert.equal(noiseBody.verificationStatus, "REJECTED");
+    assert.equal(noiseBody.matchedCatalogIds.length, 0);
+
+    // 3. Real pixel-level OCR on bitmap image containing CETIRIZINE
+    const bmpBuffer = createTextBmpBuffer("CETIRIZINE");
+    const imageForm = new FormData();
+    imageForm.append("file", new Blob([new Uint8Array(bmpBuffer)], { type: "image/bmp" }), "rx-scan.bmp");
+    const ocrRes = await fetch(`${baseUrl}/api/v1/prescriptions/verify`, {
+      method: "POST",
+      headers: authHeader(loginBody.token),
+      body: imageForm
+    });
+    assert.equal(ocrRes.status, 200);
+    const ocrBody = (await ocrRes.json()) as {
+      verificationStatus: string;
+      matchedCatalogIds: string[];
+      ocrProvider?: string;
+      extractedText?: string;
+    };
+    assert.equal(ocrBody.ocrProvider, "tesseract-ocr");
+    assert.equal(ocrBody.verificationStatus, "VERIFIED");
+    assert.ok(ocrBody.matchedCatalogIds.includes("cetirizine-10"), `Extracted "${ocrBody.extractedText}"`);
+  });
+  await terminateOcrWorker();
 });

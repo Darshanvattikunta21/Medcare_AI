@@ -17,14 +17,16 @@ import {
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { useRouter } from "expo-router";
+import { verifyPrescriptionOcr, getErrorMessage, type PrescriptionVerifyMatchedMedicine } from "@medicare/api-client";
 
 // Safe dynamic import to prevent crash in Expo Go / Simulators
 let recognizeText: any = null;
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ocrModule = require("expo-mlkit-ocr");
   recognizeText = ocrModule.recognizeText;
-} catch (e) {
-  console.log("expo-mlkit-ocr native module not found. OCR will run with mock data fallback.");
+} catch {
+  console.log("expo-mlkit-ocr native module not found. Using server Tesseract OCR.");
 }
 import * as Haptics from "expo-haptics";
 import { MobileScreen, Card } from "../components/mobile-ui";
@@ -64,6 +66,8 @@ export default function PrescriptionsScanScreen() {
   const [capturedPhoto, setCapturedPhoto] = useState<{ uri: string; width: number; height: number } | null>(null);
   const [croppedImageUri, setCroppedImageUri] = useState<string | null>(null);
   const [recognizedText, setRecognizedText] = useState<string>("");
+  const [matchedMedicines, setMatchedMedicines] = useState<PrescriptionVerifyMatchedMedicine[]>([]);
+  const [ocrStatusNote, setOcrStatusNote] = useState<string | null>(null);
 
   // Crop dimensions (relative to displayed container size of CONTAINER_WIDTH x CONTAINER_HEIGHT)
   const [cropTop, setCropTop] = useState(40);
@@ -206,57 +210,82 @@ export default function PrescriptionsScanScreen() {
   const processImageAndOCR = async () => {
     if (!capturedPhoto) return;
     setState("ocr");
+    setMatchedMedicines([]);
+    setOcrStatusNote(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      // Calculate crop box scaled to original image dimensions
-      const scaleX = capturedPhoto.width / CONTAINER_WIDTH;
-      const scaleY = capturedPhoto.height / CONTAINER_HEIGHT;
+      // Compute exact image bounds rendered with resizeMode="contain"
+      const fitScale = Math.min(
+        CONTAINER_WIDTH / Math.max(1, capturedPhoto.width),
+        CONTAINER_HEIGHT / Math.max(1, capturedPhoto.height)
+      );
+      const renderedW = capturedPhoto.width * fitScale;
+      const renderedH = capturedPhoto.height * fitScale;
+      const offsetX = (CONTAINER_WIDTH - renderedW) / 2;
+      const offsetY = (CONTAINER_HEIGHT - renderedH) / 2;
 
-      const originX = cropLeft * scaleX;
-      const originY = cropTop * scaleY;
-      const cropW = (CONTAINER_WIDTH - cropLeft - cropRight) * scaleX;
-      const cropH = (CONTAINER_HEIGHT - cropTop - cropBottom) * scaleY;
+      const selLeft = Math.max(0, cropLeft - offsetX);
+      const selTop = Math.max(0, cropTop - offsetY);
+      const selRight = Math.min(renderedW, CONTAINER_WIDTH - cropRight - offsetX);
+      const selBottom = Math.min(renderedH, CONTAINER_HEIGHT - cropBottom - offsetY);
 
-      // Crop the image
+      const originX = Math.max(0, Math.min(capturedPhoto.width - 10, Math.round(selLeft / fitScale)));
+      const originY = Math.max(0, Math.min(capturedPhoto.height - 10, Math.round(selTop / fitScale)));
+      const cropW = Math.max(20, Math.min(capturedPhoto.width - originX, Math.round((selRight - selLeft) / fitScale)));
+      const cropH = Math.max(20, Math.min(capturedPhoto.height - originY, Math.round((selBottom - selTop) / fitScale)));
+
+      const actions: Array<{ crop: { originX: number; originY: number; width: number; height: number } } | { resize: { width: number } }> = [
+        {
+          crop: {
+            originX,
+            originY,
+            width: cropW,
+            height: cropH,
+          },
+        },
+      ];
+      if (cropW > 1400) {
+        actions.push({ resize: { width: 1400 } });
+      }
+
       const cropResult = await manipulateAsync(
         capturedPhoto.uri,
-        [
-          {
-            crop: {
-              originX: Math.round(originX),
-              originY: Math.round(originY),
-              width: Math.round(cropW),
-              height: Math.round(cropH),
-            },
-          },
-        ],
-        { compress: 0.95, format: SaveFormat.JPEG }
+        actions,
+        { compress: 0.9, format: SaveFormat.JPEG }
       );
 
       setCroppedImageUri(cropResult.uri);
 
-      // Perform local on-device OCR using ML Kit if available
+      // Perform local on-device OCR using ML Kit if available, otherwise use backend Tesseract OCR
       let ocrText = "";
       if (recognizeText) {
         const ocrResult = await recognizeText(cropResult.uri);
         if (ocrResult && ocrResult.blocks) {
           ocrText = ocrResult.blocks.map((block: any) => block.text).join("\n");
         }
-      } else {
-        // Fallback for Expo Go / Simulator
-        ocrText = "Amoxicillin 500mg\nTake 1 capsule three times daily\nQty: 30\nDr. Ravi Kumar\nLicense: LIC-983742-A";
-        Alert.alert(
-          "Expo Go Fallback Active",
-          "Google ML Kit OCR requires a custom native build (npx expo run:android or run:ios). A mock prescription has been loaded for testing.",
-          [{ text: "OK" }]
-        );
       }
-      setRecognizedText(ocrText || "No readable text detected. Please crop closer or try again.");
+
+      if (!ocrText.trim()) {
+        const formData = new FormData();
+        formData.append("file", {
+          uri: cropResult.uri,
+          name: `scan_${Date.now()}.jpg`,
+          type: "image/jpeg",
+        } as unknown as Blob);
+
+        const verifyRes = await verifyPrescriptionOcr(formData);
+        ocrText = verifyRes.extractedText?.trim() ?? "";
+        setMatchedMedicines(verifyRes.matchedMedicines ?? []);
+        setOcrStatusNote(verifyRes.message ?? null);
+      }
+
+      setRecognizedText(ocrText);
       setState("results");
     } catch (err) {
       console.error("OCR / Cropping Error:", err);
-      setRecognizedText("An error occurred during text extraction. Please try again.");
+      setOcrStatusNote(getErrorMessage(err, "Unable to run OCR on the image. Please check connection or type medicines below."));
+      setRecognizedText("");
       setState("results");
     }
   };
@@ -326,7 +355,7 @@ export default function PrescriptionsScanScreen() {
             <Image
               source={{ uri: capturedPhoto.uri }}
               style={styles.cropperImage}
-              resizeMode="cover"
+              resizeMode="contain"
             />
 
             {/* Transparent backdrops */}
@@ -399,9 +428,9 @@ export default function PrescriptionsScanScreen() {
       {state === "ocr" && (
         <Card style={styles.processingCard}>
           <ActivityIndicator size="large" color={C.cyan} />
-          <Text style={styles.processingTitle}>On-Device AI OCR</Text>
+          <Text style={styles.processingTitle}>Scanning Prescription OCR</Text>
           <Text style={styles.processingDesc}>
-            Processing and extracting text structure entirely offline...
+            Extracting medicine names and dosage details from your cropped image...
           </Text>
           <View style={styles.progressLoaderTrack}>
             <Animated.View
@@ -432,6 +461,45 @@ export default function PrescriptionsScanScreen() {
             </Card>
           )}
 
+          {matchedMedicines.length > 0 ? (
+            <Card style={styles.editorCard}>
+              <Text style={styles.editorTitle}>
+                Detected Medicines ({matchedMedicines.length})
+              </Text>
+              <View style={{ gap: 6 }}>
+                {matchedMedicines.map((med) => (
+                  <View
+                    key={med.id}
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      backgroundColor: "#ECFDF5",
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: "#A7F3D0",
+                    }}
+                  >
+                    <Text style={{ color: "#065F46", fontWeight: "700", fontSize: 13 }}>
+                      ✓ {med.name}
+                    </Text>
+                    <Text style={{ color: "#059669", fontWeight: "700", fontSize: 12 }}>
+                      ₹{med.price}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          ) : ocrStatusNote ? (
+            <Card style={styles.editorCard}>
+              <Text style={{ color: "#B45309", fontSize: 13, fontWeight: "600", lineHeight: 19 }}>
+                ⚠️ {ocrStatusNote}
+              </Text>
+            </Card>
+          ) : null}
+
           <Card style={styles.editorCard}>
             <Text style={styles.editorTitle}>Extracted Text (Edit to Correct)</Text>
             <TextInput
@@ -439,7 +507,7 @@ export default function PrescriptionsScanScreen() {
               multiline
               value={recognizedText}
               onChangeText={setRecognizedText}
-              placeholder="No text extracted. Write or correct prescription details here."
+              placeholder="No readable text detected. Type or correct medicine names here (e.g. Dolo 650, Azithromycin 500)..."
               placeholderTextColor={C.slate400}
             />
           </Card>
@@ -455,11 +523,16 @@ export default function PrescriptionsScanScreen() {
             <Pressable
               style={styles.actionBtn}
               onPress={() => {
+                if (!recognizedText.trim() && matchedMedicines.length === 0) {
+                  Alert.alert("No Text Entered", "Please type the medicine names or scan again with clearer focus.");
+                  return;
+                }
+                const textToUse =
+                  recognizedText.trim() || matchedMedicines.map((m) => m.name).join("\n");
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert("Saved", "Extracted prescription details saved!");
                 router.replace({
                   pathname: "/prescriptions-upload",
-                  params: { extractedText: recognizedText }
+                  params: { extractedText: textToUse }
                 });
               }}
             >

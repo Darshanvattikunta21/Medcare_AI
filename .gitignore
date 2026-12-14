@@ -24,4 +24,8 @@ automation/security/output/
 .expo/
 .expo-home/
 data/db.json
+apps/api/data/db.json
+apps/api/storage/prescriptions/*.pdf
+*.tsbuildinfo
+*.traineddata
 gh-pages/

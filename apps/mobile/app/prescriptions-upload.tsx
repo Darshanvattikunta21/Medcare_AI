@@ -8,9 +8,11 @@ import {
   Image,
   Alert,
   ScrollView,
-  Platform
+  Platform,
+  TextInput
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { verifyPrescriptionOcr, fetchMedicine, getErrorMessage } from "@medicare/api-client";
 import type { PrescriptionVerifyResponse } from "@medicare/api-client";
@@ -97,11 +99,27 @@ export default function PrescriptionsUploadScreen() {
 
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
-      const ext = asset.uri.split(".").pop() ?? "jpg";
+      let uploadUri = asset.uri;
+      let uploadMime = asset.mimeType ?? "image/jpeg";
+      let uploadName = asset.fileName ?? `prescription_${Date.now()}.jpg`;
+
+      try {
+        const actions = asset.width && asset.width > 1600 ? [{ resize: { width: 1600 } }] : [];
+        const normalized = await manipulateAsync(asset.uri, actions, {
+          compress: 0.9,
+          format: SaveFormat.JPEG
+        });
+        uploadUri = normalized.uri;
+        uploadMime = "image/jpeg";
+        uploadName = uploadName.replace(/\.[^.]+$/, "") + ".jpg";
+      } catch {
+        // Keep original asset URI if manipulation isn't needed or fails
+      }
+
       setPickedImage({
-        uri: asset.uri,
-        name: asset.fileName ?? `prescription_${Date.now()}.${ext}`,
-        mimeType: asset.mimeType ?? `image/${ext}`
+        uri: uploadUri,
+        name: uploadName,
+        mimeType: uploadMime
       });
       setExtractedOcrText(null);
       setScreenState("idle");
@@ -117,16 +135,29 @@ export default function PrescriptionsUploadScreen() {
 
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
-      quality: 0.85,
+      quality: 0.9,
       base64: false
     });
 
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
+      let uploadUri = asset.uri;
+
+      try {
+        const actions = asset.width && asset.width > 1600 ? [{ resize: { width: 1600 } }] : [];
+        const normalized = await manipulateAsync(asset.uri, actions, {
+          compress: 0.9,
+          format: SaveFormat.JPEG
+        });
+        uploadUri = normalized.uri;
+      } catch {
+        // Keep original asset URI if manipulation isn't needed or fails
+      }
+
       setPickedImage({
-        uri: asset.uri,
+        uri: uploadUri,
         name: `prescription_camera_${Date.now()}.jpg`,
-        mimeType: asset.mimeType ?? "image/jpeg"
+        mimeType: "image/jpeg"
       });
       setExtractedOcrText(null);
       setScreenState("idle");
@@ -289,7 +320,7 @@ export default function PrescriptionsUploadScreen() {
         style={[styles.smartScanBtn, isProcessing && styles.disabledBtn]}
         accessibilityLabel="Use real-time smart scanner"
       >
-        <Text style={styles.smartScanBtnText}>⚡ Smart Scanner (On-Device OCR)</Text>
+        <Text style={styles.smartScanBtnText}>⚡ Smart Scanner (Camera & Crop OCR)</Text>
       </Pressable>
 
       {/* Pick buttons */}
@@ -339,6 +370,43 @@ export default function PrescriptionsUploadScreen() {
               {verifyResult.matchedCatalogIds.length} medicine
               {verifyResult.matchedCatalogIds.length !== 1 ? "s" : ""} matched in catalog
             </Text>
+            {verifyResult.matchedMedicines && verifyResult.matchedMedicines.length > 0 ? (
+              <View style={{ marginTop: 10, gap: 6 }}>
+                {verifyResult.matchedMedicines.map((med) => (
+                  <View
+                    key={med.id}
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      backgroundColor: C.greenLight,
+                      borderColor: C.greenBorder,
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: C.greenDark }}>
+                      💊 {med.name}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: C.green }}>
+                      ₹{med.price}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {verifyResult.extractedText ? (
+              <View style={{ marginTop: 10, backgroundColor: C.grayLight, borderRadius: 10, padding: 10 }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: C.gray, marginBottom: 4 }}>
+                  EXTRACTED OCR TEXT
+                </Text>
+                <Text style={{ fontSize: 12, color: C.slate, lineHeight: 17 }}>
+                  {verifyResult.extractedText}
+                </Text>
+              </View>
+            ) : null}
           </Card>
 
           {verifyResult.matchedCatalogIds.length > 0 && !cartAdded ? (
@@ -391,6 +459,31 @@ export default function PrescriptionsUploadScreen() {
             {verifyResult.message ??
               "The prescription could not be verified. Please ensure the image is clear and try again, or contact your pharmacist."}
           </Text>
+          <View style={{ marginTop: 12, gap: 6 }}>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: C.dark }}>
+              Edit or type medicine names from your prescription & tap Re-verify:
+            </Text>
+            <TextInput
+              value={extractedOcrText ?? verifyResult.extractedText ?? ""}
+              onChangeText={(val) => {
+                setExtractedOcrText(val);
+              }}
+              multiline
+              placeholder="e.g. Dolo 650, Azithromycin 500, Pan 40"
+              placeholderTextColor={C.gray}
+              style={{
+                borderWidth: 1,
+                borderColor: C.grayBorder,
+                borderRadius: 10,
+                backgroundColor: C.grayLight,
+                padding: 10,
+                minHeight: 72,
+                fontSize: 13,
+                color: C.dark,
+                textAlignVertical: "top"
+              }}
+            />
+          </View>
         </Card>
       ) : null}
 

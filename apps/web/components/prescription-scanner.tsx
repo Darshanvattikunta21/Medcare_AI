@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { addCartItem } from "@medicare/api-client";
+import { addCartItem, verifyPrescriptionOcr, getErrorMessage } from "@medicare/api-client";
 
 /* ─── Mock OCR Data ────────────────────────────────────────────────────────── */
 interface RxMedicine {
@@ -27,65 +27,6 @@ interface RxData {
   medicines: RxMedicine[];
 }
 
-const MOCK_PRESCRIPTIONS: RxData[] = [
-  {
-    doctorName: "Dr. Suresh Mehta, MBBS, MD",
-    hospitalName: "Apollo Hospitals, Hyderabad",
-    rxDate: new Date().toLocaleDateString("en-IN"),
-    patientName: "Darshan V.",
-    medicines: [
-      {
-        name: "Amoxicillin",
-        dosage: "500mg",
-        frequency: "1-0-1",
-        duration: "5 Days",
-        catalogMatch: { id: "amoxicillin-500", brand: "Amoxicillin 500mg", price: 85, category: "tablets", inStock: true },
-        selected: true
-      },
-      {
-        name: "Paracetamol",
-        dosage: "650mg",
-        frequency: "1-1-1",
-        duration: "3 Days",
-        catalogMatch: { id: "paracetamol-650", brand: "Paracetamol 650mg", price: 28, category: "tablets", inStock: true },
-        selected: true
-      },
-      {
-        name: "Pantoprazole",
-        dosage: "40mg",
-        frequency: "1-0-0",
-        duration: "7 Days",
-        catalogMatch: { id: "pantoprazole-40", brand: "Pantoprazole 40mg", price: 45, category: "tablets", inStock: true },
-        selected: true
-      }
-    ]
-  },
-  {
-    doctorName: "Dr. Priya Reddy, BAMS",
-    hospitalName: "Care Clinic, Bangalore",
-    rxDate: new Date().toLocaleDateString("en-IN"),
-    patientName: "Darshan V.",
-    medicines: [
-      {
-        name: "Cetirizine",
-        dosage: "10mg",
-        frequency: "0-0-1",
-        duration: "7 Days",
-        catalogMatch: { id: "cetirizine-10", brand: "Cetirizine 10mg", price: 32, category: "tablets", inStock: true },
-        selected: true
-      },
-      {
-        name: "Azithromycin",
-        dosage: "500mg",
-        frequency: "1-0-0",
-        duration: "3 Days",
-        catalogMatch: { id: "azithromycin-500", brand: "Azithromycin 500mg", price: 145, category: "tablets", inStock: true },
-        selected: true
-      }
-    ]
-  }
-];
-
 type ScannerState = "idle" | "camera" | "scanning" | "processing" | "results" | "success";
 
 /* ─── Main Component ────────────────────────────────────────────────────────── */
@@ -98,6 +39,8 @@ export function PrescriptionScannerModal({
 }) {
   const [state, setState] = useState<ScannerState>("idle");
   const [rxData, setRxData] = useState<RxData | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [extractedRawText, setExtractedRawText] = useState<string>("");
   const [addingToCart, setAddingToCart] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -114,6 +57,8 @@ export function PrescriptionScannerModal({
       stopCamera();
       setState("idle");
       setRxData(null);
+      setScanError(null);
+      setExtractedRawText("");
       setAddedToCart(false);
       setAddingToCart(false);
     }
@@ -147,33 +92,73 @@ export function PrescriptionScannerModal({
     setCameraActive(false);
   }, []);
 
-  /* Simulate OCR pipeline */
-  const simulateOCR = useCallback(() => {
-    setState("scanning");
-    stopCamera();
-    const msgs = [
-      "Initializing Medical AI OCR...",
-      "Detecting prescription boundaries...",
-      "Extracting doctor and patient metadata...",
-      "Identifying medicine names and dosages...",
-      "Matching with MediCare catalog inventory...",
-      "Verification complete ✓"
-    ];
-    let i = 0;
-    setState("processing");
-    const interval = setInterval(() => {
-      setProcessingMsg(msgs[i] ?? msgs[msgs.length - 1]);
-      i++;
-      if (i >= msgs.length) {
-        clearInterval(interval);
-        setTimeout(() => {
-          const pick = MOCK_PRESCRIPTIONS[Math.floor(Math.random() * MOCK_PRESCRIPTIONS.length)];
-          setRxData(JSON.parse(JSON.stringify(pick)));
+  /* Real OCR pipeline via API */
+  const runRealOcr = useCallback(
+    async (fileOrBlob: Blob, fileName: string) => {
+      setState("processing");
+      setScanError(null);
+      stopCamera();
+      setProcessingMsg("Running Optical Character Recognition (OCR)...");
+
+      try {
+        const formData = new FormData();
+        formData.append("file", fileOrBlob, fileName);
+        const res = await verifyPrescriptionOcr(formData);
+        setExtractedRawText(res.extractedText ?? "");
+
+        const matched = res.matchedMedicines ?? [];
+        if (matched.length === 0) {
+          setScanError(
+            res.message ??
+              "Could not match any medicines from the image. Please try a clearer, well-lit photo."
+          );
+          setRxData({
+            doctorName: res.doctorName ?? "Doctor Not Detected",
+            hospitalName: "OCR Scan Result",
+            rxDate: new Date().toLocaleDateString("en-IN"),
+            patientName: res.patientName ?? "Patient",
+            medicines: []
+          });
           setState("results");
-        }, 600);
+          return;
+        }
+
+        const parsedRx: RxData = {
+          doctorName: res.doctorName ?? "Dr. Mehta",
+          hospitalName: `Verified via ${res.ocrProvider ?? "OCR Engine"}`,
+          rxDate: new Date().toLocaleDateString("en-IN"),
+          patientName: res.patientName ?? "Patient",
+          medicines: matched.map((m, idx) => ({
+            name: m.name,
+            dosage: "",
+            frequency: res.dosageSummary?.[idx] ?? "As prescribed",
+            duration: "Verified Match",
+            catalogMatch: {
+              id: m.id,
+              brand: m.brand || m.name,
+              price: m.price,
+              category: m.category,
+              inStock: m.inStock
+            },
+            selected: m.inStock
+          }))
+        };
+        setRxData(parsedRx);
+        setState("results");
+      } catch (err) {
+        setScanError(getErrorMessage(err, "OCR service unavailable. Ensure you are logged in and API is running."));
+        setRxData({
+          doctorName: "Scan Failed",
+          hospitalName: "OCR Service",
+          rxDate: new Date().toLocaleDateString("en-IN"),
+          patientName: "Patient",
+          medicines: []
+        });
+        setState("results");
       }
-    }, 600);
-  }, [stopCamera]);
+    },
+    [stopCamera]
+  );
 
   /* Handle file upload */
   const handleFile = useCallback(
@@ -182,15 +167,34 @@ export function PrescriptionScannerModal({
         alert("Please upload a JPG, PNG, or PDF prescription file.");
         return;
       }
-      simulateOCR();
+      void runRealOcr(file, file.name);
     },
-    [simulateOCR]
+    [runRealOcr]
   );
 
   /* Capture from camera */
   const captureFromCamera = useCallback(() => {
-    simulateOCR();
-  }, [simulateOCR]);
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      alert("Camera feed not ready yet. Please wait a second and try again.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          void runRealOcr(blob, `camera_rx_${Date.now()}.jpg`);
+        }
+      },
+      "image/jpeg",
+      0.92
+    );
+  }, [runRealOcr]);
 
   /* Toggle medicine selection */
   const toggleMed = (index: number) => {
@@ -557,7 +561,9 @@ export function PrescriptionScannerModal({
             {/* Verified Rx Banner */}
             <div
               style={{
-                background: "linear-gradient(135deg, #064e3b, #0f766e)",
+                background: scanError
+                  ? "linear-gradient(135deg, #7f1d1d, #b91c1c)"
+                  : "linear-gradient(135deg, #064e3b, #0f766e)",
                 borderRadius: 18,
                 padding: "16px",
                 color: "#ffffff"
@@ -568,7 +574,7 @@ export function PrescriptionScannerModal({
                   <span
                     style={{
                       display: "inline-block",
-                      background: "#10b981",
+                      background: scanError ? "#f59e0b" : "#10b981",
                       color: "#ffffff",
                       fontSize: "0.68rem",
                       fontWeight: 800,
@@ -579,7 +585,7 @@ export function PrescriptionScannerModal({
                       marginBottom: 6
                     }}
                   >
-                    ✅ Rx Verified
+                    {scanError ? "⚠️ Needs Clearer Scan" : "✅ Rx Verified"}
                   </span>
                   <p style={{ fontSize: "0.95rem", fontWeight: 700, color: "#ffffff" }}>{rxData.doctorName}</p>
                   <p style={{ fontSize: "0.78rem", color: "#a7f3d0" }}>{rxData.hospitalName}</p>
@@ -605,6 +611,41 @@ export function PrescriptionScannerModal({
                 </div>
               </div>
             </div>
+
+            {scanError ? (
+              <div
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: 14,
+                  background: "#fef2f2",
+                  border: "1px solid #fecaca",
+                  color: "#991b1b",
+                  fontSize: "0.82rem",
+                  lineHeight: 1.5
+                }}
+              >
+                {scanError}
+              </div>
+            ) : null}
+
+            {extractedRawText ? (
+              <div
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                  background: "#f9fafb",
+                  border: "1px solid #e5e7eb",
+                  fontSize: "0.76rem",
+                  color: "#4b5563",
+                  whiteSpace: "pre-wrap"
+                }}
+              >
+                <strong style={{ display: "block", marginBottom: 4, color: "#111827" }}>
+                  Extracted OCR Text:
+                </strong>
+                {extractedRawText}
+              </div>
+            ) : null}
 
             {/* Extracted Medicines */}
             <div>

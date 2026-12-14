@@ -17,9 +17,11 @@
     "@medicare/api-client": "workspace:*",
     "@medicare/core": "workspace:*",
     "@prisma/client": "^6.8.2",
+    "@tesseract.js-data/eng": "^1.0.0",
     "cors": "^2.8.5",
     "express": "^4.21.1",
-    "multer": "^2.2.0"
+    "multer": "^2.2.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

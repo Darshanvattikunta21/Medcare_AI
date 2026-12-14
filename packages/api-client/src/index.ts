@@ -658,10 +658,25 @@ export async function uploadPrescription(
 
 // ─── Production OCR Verify (multipart) ──────────────────────────────────────
 
+export type PrescriptionVerifyMatchedMedicine = {
+  id: string;
+  name: string;
+  brand: string;
+  price: number;
+  category: string;
+  inStock: boolean;
+};
+
 export type PrescriptionVerifyResponse = {
   verificationStatus: "VERIFIED" | "REJECTED";
   confidenceScore: number;
   matchedCatalogIds: string[];
+  matchedMedicines?: PrescriptionVerifyMatchedMedicine[];
+  extractedText?: string;
+  doctorName?: string;
+  patientName?: string;
+  dosageSummary?: string[];
+  ocrProvider?: string;
   message?: string;
 };
 

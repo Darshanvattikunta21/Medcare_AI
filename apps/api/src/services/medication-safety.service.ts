@@ -57,9 +57,139 @@ function normalize(value: string) {
   return value.trim().toLowerCase();
 }
 
+function normalizeSearchText(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/(\d+)\s*(mg|ml|mcg|iu|g)\b/gi, "$1$2")
+    .replace(/[^a-z0-9.+/-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasTokenOrPhrase(haystack: string, phrase: string) {
+  const escaped = escapeRegex(phrase.trim()).replace(/\s+/g, "\\s+");
+  const pattern = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i");
+  return pattern.test(haystack);
+}
+
+function normalizeOcrConfusables(token: string) {
+  return token
+    .replace(/0/g, "o")
+    .replace(/1/g, "l")
+    .replace(/5/g, "s")
+    .replace(/rn/g, "m")
+    .replace(/vv/g, "w");
+}
+
+function levenshtein(a: string, b: string) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  const prev = Array.from({ length: b.length + 1 }, (_, idx) => idx);
+  const curr = new Array<number>(b.length + 1).fill(0);
+
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) {
+      prev[j] = curr[j];
+    }
+  }
+  return prev[b.length];
+}
+
+const MEDICINE_ALIAS_MAP: Record<string, string[]> = {
+  "paracetamol-650": ["paracetamol", "acetaminophen", "pcm", "calpol", "crocin", "pacimol", "p-650", "p650", "febrinil"],
+  "dolo-650": ["dolo", "dolo 650", "dolo-650", "dolo650"],
+  "ibuprofen-400": ["ibuprofen", "brufen", "combiflam", "ibugesic"],
+  "cetirizine-10": ["cetirizine", "cetrizine", "cetzine", "okacet", "zyrtec", "alerid", "incid"],
+  "amoxicillin-500": ["amoxicillin", "amoxycillin", "augmentin", "amoxyclav", "mox", "novamox", "almox", "clamoxyl"],
+  "metformin-500": ["metformin", "glycomet", "glucophage", "obimet", "cetapin"],
+  "pantoprazole-40": ["pantoprazole", "pantoprazol", "pan 40", "pan-40", "pan40", "pan-d", "pantocid", "pantodac", "pantop"],
+  "azithromycin-500": ["azithromycin", "azithromicin", "azithral", "azee", "azax", "zithromax", "azithro"],
+  "atorvastatin-10": ["atorvastatin", "atorva", "lipitor", "tonact", "storvas", "atocor"],
+  "vitamin-c-1000": ["vitamin c", "ascorbic acid", "limcee", "celin"],
+  "aspirin-500": ["aspirin", "ecosprin", "disprin", "loprin", "acetylsalicylic"],
+  "omeprazole-20": ["omeprazole", "omeprazol", "omez", "ocid", "prilosec", "lokit"],
+  "levocetirizine-5": ["levocetirizine", "levocet", "xyzal", "montair lc", "levosiz", "teczine"],
+  "montelukast-10": ["montelukast", "montair", "romilast", "montek", "singulair", "telekast"],
+  "fexofenadine-120": ["fexofenadine", "allegra", "altiva", "fexova"],
+  "amlodipine-5": ["amlodipine", "amlokind", "amlong", "stamlo", "amlovas", "norvasc"],
+  "telmisartan-40": ["telmisartan", "telma", "telsartan", "telmikind", "tazloc", "micardis"],
+  "losartan-50": ["losartan", "losar", "repace", "covance", "cozaar"],
+  "glimepiride-2": ["glimepiride", "amaryl", "glimy", "glimer", "azulix"],
+  "rosuvastatin-10": ["rosuvastatin", "rosuvas", "rozavel", "crestor", "rosulip"],
+  "levothyroxine-50": ["levothyroxine", "thyronorm", "eltroxin", "thyrox", "synthroid"],
+  "ondansetron-4": ["ondansetron", "emeset", "vomikind", "ondem", "zofran"],
+  "domperidone-10": ["domperidone", "domstal", "vomistop", "motilium"],
+  "loperamide-2": ["loperamide", "imodium", "eldoper", "lopamide"],
+  "cefixime-200": ["cefixime", "taxim o", "taxim-o", "zifi", "cefix", "mahacef"],
+  "ciprofloxacin-500": ["ciprofloxacin", "ciplox", "cifran", "cipro"],
+  "diclofenac-50": ["diclofenac", "voveran", "reactin", "dynapar"],
+  "vitamin-d3-60k": ["vitamin d3", "cholecalciferol", "uprise d3", "d-rise", "calcirol", "arachitol"],
+  "zinc-bcomplex": ["becosules", "b-complex", "b complex", "zincovit", "supradyn"],
+  "calcium-d3": ["shelcal", "calcium", "calcimax", "cipcal", "gemcal"],
+  "ferrous-folic": ["autrin", "fefol", "livogen", "ferium", "folic acid"],
+  "insulin-glargine": ["glargine", "lantus", "basalog", "insulin"],
+  "insulin-lispro": ["lispro", "humalog"],
+  "tt-injection": ["tetanus", "tt injection", "tetvac"],
+  "vitamin-b12-inj": ["methylcobalamin", "mecobalamin", "vitamin b12", "neurobion"],
+  "ceftriaxone-1g": ["ceftriaxone", "monocef", "rocephin"],
+  "diclofenac-sodium-inj": ["diclofenac injection", "diclofenac sodium injection", "dynapar aq"],
+  "dexamethasone-inj": ["dexamethasone", "dexona"],
+  "ondansetron-inj": ["ondansetron injection", "emeset injection"],
+  "pantoprazole-iv-40": ["pantoprazole iv", "pan iv", "pantocid iv"],
+  "amoxicillin-clav-inj": ["co-amoxiclav", "amoxiclav injection", "augmentin iv"],
+  "paracetamol-iv-1g": ["paracetamol iv", "paracetamol infusion", "febrinil iv"],
+  "enoxaparin-40": ["enoxaparin", "clexane", "lonopin"],
+  "ors-sachets": ["ors", "electral", "enerzal", "rehydration"],
+  "baby-paracetamol-syrup": ["paracetamol syrup", "calpol syrup", "crocin syrup", "crocin drops"],
+  "volini-pain-spray": ["volini", "pain spray", "diclofenac spray"],
+  "betadine-antiseptic": ["betadine", "povidone"],
+  "soframycin-cream": ["soframycin", "framycetin"],
+  "burn-ointment": ["burnol", "burn ointment"],
+  "dettol-antiseptic-liquid": ["dettol"],
+  "savlon-antiseptic": ["savlon"],
+  "liv52-tablets": ["liv 52", "liv.52", "liv52"],
+  "honitus-syrup": ["honitus", "benadryl", "ascoril", "grilinctus", "cough syrup"],
+  "ashwagandha-churna": ["ashwagandha"],
+  "triphala-tablets": ["triphala"],
+  "chyawanprash-500g": ["chyawanprash"],
+  "giloy-ghanvati": ["giloy"],
+  "tulsi-drops": ["tulsi", "panch tulsi"]
+};
+
+const STOP_WORDS = new Set([
+  "tablet", "tablets", "tab", "capsule", "capsules", "cap", "syrup", "syp",
+  "injection", "inj", "iv", "im", "infusion", "drops", "cream", "gel", "oil",
+  "powder", "solution", "spray", "liquid", "pack", "roll", "kit", "sachets",
+  "baby", "gentle", "organic", "ultra", "soft", "home", "clinical", "digital",
+  "vitamin", "plus", "care", "stage"
+]);
+
+function extractPrimaryKeywords(name: string) {
+  const clean = name
+    .replace(/\([^)]*\)/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ");
+  return clean
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 5 && !/^\d+(mg|ml|mcg|iu|g|s|cm|l)?$/.test(w) && !STOP_WORDS.has(w));
+}
+
 function matchMedicineName(name: string) {
   const lowered = normalize(name);
-  return medicines.find((item) => lowered.includes(normalize(item.name)) || normalize(item.name).includes(lowered)) ?? null;
+  const direct =
+    medicines.find((item) => lowered.includes(normalize(item.name)) || normalize(item.name).includes(lowered)) ?? null;
+  if (direct) return direct;
+  return inferMedicineSuggestionsFromText(name)[0] ?? null;
 }
 
 export function buildSafetyChecks(options: {
@@ -138,8 +268,115 @@ export function buildSafetyChecks(options: {
 }
 
 export function inferMedicineSuggestionsFromText(text: string) {
-  const lowered = normalize(text);
-  return medicines.filter((item) => lowered.includes(normalize(item.name)));
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  const lowered = normalize(trimmed);
+  const normalizedText = normalizeSearchText(trimmed);
+  const hasInjectionContext = /\b(inj|injection|iv|im|infusion|ampoule|vial|syringe)\b/i.test(lowered);
+  const hasSyrupContext = /\b(syrup|syp|drops|pediatric|paediatric|baby|child)\b/i.test(lowered);
+  const hasSprayContext = /\b(spray|topical|gel|ointment|cream)\b/i.test(lowered);
+
+  const ocrTokens = Array.from(
+    new Set(
+      normalizedText
+        .split(/\s+/)
+        .map((t) => normalizeOcrConfusables(t.replace(/[^a-z0-9]/g, "")))
+        .filter((t) => t.length >= 6)
+    )
+  );
+
+  const scored: Array<{ medicine: (typeof medicines)[number]; score: number; index: number }> = [];
+
+  medicines.forEach((item, index) => {
+    const itemLower = normalize(item.name);
+    const itemNormalized = normalizeSearchText(item.name);
+    const itemCleanNoParens = normalizeSearchText(item.name.replace(/\([^)]*\)/g, " "));
+    const aliases = MEDICINE_ALIAS_MAP[item.id] ?? [];
+    const keywords = extractPrimaryKeywords(item.name);
+
+    let score = 0;
+
+    // 1. Exact catalog name match (either exact string or normalized dosage spacing)
+    if (lowered.includes(itemLower) || normalizedText.includes(itemNormalized) || (itemCleanNoParens.length >= 6 && normalizedText.includes(itemCleanNoParens))) {
+      score = 100;
+    }
+
+    // 2. Alias / brand / generic match
+    if (score === 0) {
+      for (const alias of aliases) {
+        if (hasTokenOrPhrase(lowered, alias) || hasTokenOrPhrase(normalizedText, normalizeSearchText(alias))) {
+          score = Math.max(score, 85);
+          break;
+        }
+      }
+    }
+
+    // 3. Generic primary keyword match
+    if (score === 0) {
+      const matchedKeyword = keywords.some((kw) => hasTokenOrPhrase(normalizedText, kw));
+      if (matchedKeyword) {
+        score = 70;
+      }
+    }
+
+    // 4. Fuzzy OCR typo match against primary keywords or single-word aliases (>= 6 chars)
+    if (score === 0 && ocrTokens.length > 0) {
+      const candidates = [
+        ...keywords,
+        ...aliases.filter((a) => !a.includes(" ") && !a.includes("-"))
+      ]
+        .map((c) => c.toLowerCase().replace(/[^a-z]/g, ""))
+        .filter((c) => c.length >= 6);
+
+      for (const candidate of candidates) {
+        const maxDist = candidate.length >= 9 ? 2 : 1;
+        if (ocrTokens.some((tok) => Math.abs(tok.length - candidate.length) <= maxDist && levenshtein(tok, candidate) <= maxDist)) {
+          score = 60;
+          break;
+        }
+      }
+    }
+
+    if (score === 0) {
+      return;
+    }
+
+    // Disambiguate forms unless exact full name matched
+    if (score < 100) {
+      if (item.category === "injections" && !hasInjectionContext) {
+        return;
+      }
+      if (item.id === "baby-paracetamol-syrup" && !hasSyrupContext) {
+        return;
+      }
+      if (item.id === "volini-pain-spray" && !hasSprayContext && !hasTokenOrPhrase(normalizedText, "volini")) {
+        return;
+      }
+      if (item.id === "paracetamol-iv-1g" && !hasInjectionContext) {
+        return;
+      }
+      if (item.id === "pantoprazole-iv-40" && !hasInjectionContext) {
+        return;
+      }
+      if (item.id === "ondansetron-inj" && !hasInjectionContext) {
+        return;
+      }
+      if (item.id === "diclofenac-sodium-inj" && !hasInjectionContext) {
+        return;
+      }
+      if (item.id === "amoxicillin-clav-inj" && !hasInjectionContext) {
+        return;
+      }
+    }
+
+    scored.push({ medicine: item, score, index });
+  });
+
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.index - b.index));
+  return scored.map((entry) => entry.medicine);
 }
 
 export function resolveMedicineId(name: string) {
