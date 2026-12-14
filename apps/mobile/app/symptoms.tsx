@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { analyzeSymptoms, fetchSymptomHistory, getErrorMessage } from "@medicare/api-client";
 import type { SymptomHistoryItem } from "@medicare/api-client";
 import { medicines } from "@medicare/core";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "../lib/haptics";
 import {
   AIResultBlock,
   AnalyzingIndicator,

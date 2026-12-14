@@ -28,7 +28,7 @@ try {
 } catch {
   console.log("expo-mlkit-ocr native module not found. Using server Tesseract OCR.");
 }
-import * as Haptics from "expo-haptics";
+import * as Haptics from "../lib/haptics";
 import { MobileScreen, Card } from "../components/mobile-ui";
 import { useCart } from "../lib/use-cart";
 

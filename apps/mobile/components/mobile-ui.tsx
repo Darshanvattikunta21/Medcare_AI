@@ -31,7 +31,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import React, { useState, memo, useCallback, useEffect, useRef } from "react";
-import * as Haptics from "expo-haptics";
+import * as Haptics from "../lib/haptics";
 import { useCart } from "../lib/use-cart";
 import { useAuth } from "../lib/use-auth";
 
