@@ -30,6 +30,7 @@ COPY packages/core/package.json ./packages/core/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --from=builder /app/apps/api/data/symptom-dataset.json ./apps/api/data/symptom-dataset.json
 COPY --from=builder /app/packages/core/dist ./packages/core/dist
 COPY --from=builder /app/packages/api-client/dist ./packages/api-client/dist
 
